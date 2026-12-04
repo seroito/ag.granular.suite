@@ -11,7 +11,7 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
 
 | Needs | Boxes | Way |
 |---|---|---|
-| Jamoma 0.5.7 `jcom.*` (parameter 582, message 215, oscroute 148, return 12, hub 10, in 8, init 6, initialized 5, send 4, out~ 3, in~ 2) | 995 | convert to JamomaMax3's `j.*` (`jcom.hub` → `j.model`) with a script; JamomaMax3 comes from the user's fork `seroito/JamomaMax3` (own workspace `<DATA>/DATA/DEV/git/JamomaMax3`). Waits until the user has tested that package in Max 9. |
+| Jamoma 0.5.7 `jcom.*` (parameter 582, message 215, oscroute 148, return 12, hub 10, in 8, init 6, initialized 5, send 4, out~ 3, in~ 2) + GUI `jcom.meter~` 32, `jcom.ui` 10; the demos also load Jamoma's own 0.5.7 modules (filter~, degrade~, multidelay~, cueManager, sur.*) | 1037 | **open, the user decides later:** route A = convert to JamomaMax3's `j.*` (user's fork `seroito/JamomaMax3`, workspace `<DATA>/DATA/DEV/git/JamomaMax3`), route B = port Jamoma 0.5.7 itself to 64-bit Max 9. Requirements: the old GUI objects and the old demo patchers must work; cueManager may be dropped only if `j.cue` replaces it completely. Findings, sources (exact commits), sizes, risks: `notes/jamoma-0.5.7-research.md`; inventory: `notes/jcom-inventory.md`. |
 | FTM 2.6 / Gabor (gbr.copy, ftm.iter, gbr.wind=, gbr.timer~, ftm.play, gbr.resample, gbr.ola~, gbr.fire~, ftm.inter, gbr.dline~, ftm.record) | 35 | installed: the user's 64-bit FTM package has them all |
 | CNMAT `randdist` | 53 | see below |
 | `freeverb~` (only the demo's `jmod.Zfreeverb~`) | 2 | later; Mac binary only in `dependencies/` |
@@ -46,6 +46,6 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   by hand; Claude gives the steps and never writes into the Max installation. "Converted" or "builds"
   is not "works in Max".
 - Tools for patchers: `scripts/legacy-inventory/patch_tools.py` in the TapTools-Max repo (`objects`,
-  `wiring FILE --name NAME`).
+  `wiring FILE --name NAME`); here `scripts/jcom_inventory.py` and `scripts/jamoma_closure.py`.
 - **Private data:** never commit local paths, machine or user names (placeholders `<DATA>`,
   `<WINDOWS>`, `<user>`); the local hooks in `.git/hooks` check every commit and push.
