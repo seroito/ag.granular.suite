@@ -1,0 +1,51 @@
+# This fork (seroito/ag.granular.suite, branch `dev`)
+
+Fork of [adrian-gierakowski/ag.granular.suite](https://github.com/adrian-gierakowski/ag.granular.suite)
+(granular synthesis modules for Max by Adrian Gierakowski, 2014, BSD licence, `License.txt`). Upstream
+has been inactive since 2014; `master` is its only branch followed (`gh-pages` and `sequencer` were not
+forked).
+
+## Aim
+
+Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written for:
+
+| Needs | Boxes | Way |
+|---|---|---|
+| Jamoma 0.5.7 `jcom.*` (parameter 582, message 215, oscroute 148, return 12, hub 10, in 8, init 6, initialized 5, send 4, out~ 3, in~ 2) | 995 | convert to JamomaMax3's `j.*` (`jcom.hub` → `j.model`) with a script; JamomaMax3 comes from the user's fork `seroito/JamomaMax3` (own workspace `<DATA>/DATA/DEV/git/JamomaMax3`). Waits until the user has tested that package in Max 9. |
+| FTM 2.6 / Gabor (gbr.copy, ftm.iter, gbr.wind=, gbr.timer~, ftm.play, gbr.resample, gbr.ola~, gbr.fire~, ftm.inter, gbr.dline~, ftm.record) | 35 | installed: the user's 64-bit FTM package has them all |
+| CNMAT `randdist` | 53 | see below |
+| `freeverb~` (only the demo's `jmod.Zfreeverb~`) | 2 | later; Mac binary only in `dependencies/` |
+
+## randdist
+
+- Used in `jmod.ag.granular.control` (incl. `control.abstractions/embedded/`) and
+  `jmod.ag.granular.modulate`: only inlet 0 and outlet 0; input bang (`uzi`, `gate`), distribution
+  messages (`uniform 0 1` by `loadmess`, the menu in `randist_params+type.maxpat`, `nonparametric` with
+  weights from `ftm.mess`); output to `zl 512 group 512`, `gate 3 1` and `ftm.mess`.
+- **Step 1 (2026-12-04):** CNMAT's own Windows build from the pre-release v1.0.4e
+  (`CNMAT_Externals-Max-Win64-v1.0.4e-3-g2626bdfb-main.zip`, release `v1.0.4e` of CNMAT/CNMAT-Externs):
+  MinGW (GCC 9.2/11.2), GSL linked in, imports only MaxAPI, MaxAudio, KERNEL32, msvcrt; sha256
+  `57901b6f2a5a3a73d41d1c2f2aca97003175630f5be68473c75470fb9532e8cd`. CNMAT removed randdist from its
+  Makefile five days later ("removing randdist (for now)", commit 9c67a2de, no reason given), so
+  v1.0.5 (the user's installed CNMAT Externals) has its help and refpage but no binary. The user tests
+  it: copy `randdist.mxe64` into `Packages/CNMAT Externals/externals/`, open the `randdist` help, then
+  the suite's control and modulate modules.
+- **Step 2, only if step 1 fails, and in any case for macOS** (no CNMAT release has a universal
+  `randdist.mxo`): build it here like `smooth-biquad~` in the user's oldbus repo (`externals/`
+  with CMake + `max-sdk-base` submodule + GitHub Actions artifact), from CNMAT's current source
+  (`src/randdist/` in CNMAT-Externs, version 2.1.6, already has a Windows branch for timing; the copy
+  in `dependencies/randdist.c` is older and Mac-only). Extra: GSL as a static library in CI (vcpkg or
+  from source), per Mac architecture, then `lipo`. GSL is GPL, so that binary is GPL.
+
+## Rules
+
+- Push only to `origin` (the fork); nothing goes upstream. Follow only `upstream/master`.
+- **Originals stay**: converted patchers go beside the originals or on `dev` as separate commits that
+  can be compared; the existing upstream clone `<DATA>/DATA/DEV/git/ag.granular.suite` stays untouched.
+- The user tests in Max 9 (Windows first, then macOS) and copies packages into Max's `Packages` folder
+  by hand; Claude gives the steps and never writes into the Max installation. "Converted" or "builds"
+  is not "works in Max".
+- Tools for patchers: `scripts/legacy-inventory/patch_tools.py` in the TapTools-Max repo (`objects`,
+  `wiring FILE --name NAME`).
+- **Private data:** never commit local paths, machine or user names (placeholders `<DATA>`,
+  `<WINDOWS>`, `<user>`); the local hooks in `.git/hooks` check every commit and push.
