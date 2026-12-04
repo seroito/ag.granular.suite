@@ -1,0 +1,62 @@
+name: Build randdist (macOS)
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'externals/**'
+      - '.github/workflows/build-randdist.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: build-randdist-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS (universal arm64 + x86_64)
+    runs-on: macos-latest
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Build GSL (static, per architecture, lipo)
+        run: externals/build-gsl.sh build/gsl
+      - name: Configure
+        run: >
+          cmake -S externals -B build/externals
+          -DGSL_ROOT="$PWD/build/gsl/universal"
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build/externals --config Release 2>&1 | tee build-macos.log
+      - name: Check binary
+        run: |
+          set -e
+          BIN=build/externals/package/randdist/randdist.mxo/Contents/MacOS/randdist
+          lipo -info "$BIN"
+          lipo "$BIN" -verify_arch arm64 x86_64
+          echo "--- linked libraries (no GSL dylib expected)"
+          otool -L "$BIN"
+          ! otool -L "$BIN" | grep -i gsl
+          echo "--- minimum macOS"
+          otool -l "$BIN" | grep -A3 LC_BUILD_VERSION | grep minos
+          codesign -dv build/externals/package/randdist/randdist.mxo
+      - name: Add licences
+        run: |
+          cp externals/randdist/LICENSE-CNMAT.txt build/externals/package/randdist/
+          cp build/gsl/src-arm64/COPYING build/externals/package/randdist/COPYING-GSL.txt
+          cp externals/randdist/README.txt build/externals/package/randdist/
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-log-randdist-macos
+          path: build-macos.log
+      - name: Upload randdist.mxo
+        uses: actions/upload-artifact@v7
+        with:
+          name: randdist-macos-universal
+          path: build/externals/package

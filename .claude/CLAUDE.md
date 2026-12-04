@@ -36,6 +36,16 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   (`src/randdist/` in CNMAT-Externs, version 2.1.6, already has a Windows branch for timing; the copy
   in `dependencies/randdist.c` is older and Mac-only). Extra: GSL as a static library in CI (vcpkg or
   from source), per Mac architecture, then `lipo`. GSL is GPL, so that binary is GPL.
+- **macOS build prepared (2026-12-04), not yet run on a Mac runner:** `externals/CMakeLists.txt`,
+  `externals/randdist/` (CNMAT source unchanged, from CNMAT-Externs commit 400fd3b4, + `version.h`,
+  `report_compiler.h`, CNMAT licence, README for the download), `externals/build-gsl.sh` (GSL 2.8 from
+  ftp.gnu.org, sha256 checked, static, arm64 + x86_64, `lipo`), `.github/workflows/build-randdist.yml`
+  (push to `dev` on `externals/**` or manual; artifact `randdist-macos-universal`). Needs `-fcommon`:
+  `libranddist.h` defines its `ps_*` globals in the header, which GCC >= 10 / Clang >= 11 refuse to link.
+  Linux test build (compiles and links; not a Max binary): `externals/build-gsl.sh <tmp>/gsl`, then
+  `cmake -S externals -B <tmp>/ext -DGSL_ROOT=<tmp>/gsl/universal -DCMAKE_C_FLAGS="-I<tmp>/stub"` where
+  `<tmp>/stub/mach/mach.h` is empty and `<tmp>/stub/mach/mach_time.h` declares
+  `uint64_t mach_absolute_time(void);`. A Windows build of our own (vcpkg GSL) is not set up.
 
 ## Rules
 
