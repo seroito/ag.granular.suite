@@ -59,6 +59,11 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
 - The user tests in Max 9 (Windows first, then macOS) and copies packages into Max's `Packages` folder
   by hand; Claude gives the steps and never writes into the Max installation. "Converted" or "builds"
   is not "works in Max".
+- **Install in Max = the built package** (user's decision 2026-12-09): `python3 -I scripts/make_package.py`
+  builds `build/package/ag.granular.suite` (gitignored): modules and demo in `patchers/`, help in `help/`,
+  `package-info.json`. A plain copy of this repository in Packages does not work: Max does not search a
+  package's own top-level folders, so the demo's bpatchers fail ("error loading patcher jmod.ag.granular.*",
+  user test 2). Only one copy of the suite in Packages.
 - Tools for patchers: `scripts/legacy-inventory/patch_tools.py` in the TapTools-Max repo (`objects`,
   `wiring FILE --name NAME`); here `scripts/jcom_inventory.py` and `scripts/jamoma_closure.py`.
 - **Private data:** never commit local paths, machine or user names (placeholders `<DATA>`,
