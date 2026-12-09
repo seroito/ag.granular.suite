@@ -50,6 +50,10 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
 
 ## Rules
 
+- **"prepare for restart"** (user, 2026-12-10): save everything useful for both repos (scripts and checks
+  committed, problems and solutions in the notes and both CLAUDE.md, `port-notes/restart-prompt.md` in
+  JamomaCore-0.5.7 updated, memory updated), check that both repos are clean and pushed and list running CI runs,
+  then print the restart prompt ready to paste.
 - **No macOS builds until the user says "build for macos, too"** (user, 2026-12-09): Windows only.
   `build-randdist.yml` is manual-only for that reason.
 
