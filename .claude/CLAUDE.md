@@ -41,7 +41,7 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   `externals/randdist/` (CNMAT source unchanged, from CNMAT-Externs commit 400fd3b4, + `version.h`,
   `report_compiler.h`, CNMAT licence, README for the download), `externals/build-gsl.sh` (GSL 2.8 from
   ftp.gnu.org, sha256 checked, static, arm64 + x86_64, `lipo`), `.github/workflows/build-randdist.yml`
-  (push to `dev` on `externals/**` or manual; artifact `randdist-macos-universal`). Needs `-fcommon`:
+  (manual start only since 2026-12-09, see below; artifact `randdist-macos-universal`). Needs `-fcommon`:
   `libranddist.h` defines its `ps_*` globals in the header, which GCC >= 10 / Clang >= 11 refuse to link.
   Linux test build (compiles and links; not a Max binary): `externals/build-gsl.sh <tmp>/gsl`, then
   `cmake -S externals -B <tmp>/ext -DGSL_ROOT=<tmp>/gsl/universal -DCMAKE_C_FLAGS="-I<tmp>/stub"` where
@@ -49,6 +49,9 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   `uint64_t mach_absolute_time(void);`. A Windows build of our own (vcpkg GSL) is not set up.
 
 ## Rules
+
+- **No macOS builds until the user says "build for macos, too"** (user, 2026-12-09): Windows only.
+  `build-randdist.yml` is manual-only for that reason.
 
 - Push only to `origin` (the fork); nothing goes upstream. Follow only `upstream/master`.
 - **Originals stay**: converted patchers go beside the originals or on `dev` as separate commits that

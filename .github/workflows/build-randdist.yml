@@ -1,11 +1,8 @@
 name: Build randdist (macOS)
 
+# macOS builds only when the user asks (user, 2026-12-09: "build for windows only until I say build for
+# macos, too"). Start by hand: gh workflow run build-randdist.yml --ref dev
 on:
-  push:
-    branches: [dev]
-    paths:
-      - 'externals/**'
-      - '.github/workflows/build-randdist.yml'
   workflow_dispatch:
 
 concurrency:
