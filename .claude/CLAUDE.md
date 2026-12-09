@@ -11,9 +11,9 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
 
 | Needs | Boxes | Way |
 |---|---|---|
-| Jamoma 0.5.7 `jcom.*` (parameter 582, message 215, oscroute 148, return 12, hub 10, in 8, init 6, initialized 5, send 4, out~ 3, in~ 2) + GUI `jcom.meter~` 32, `jcom.ui` 10; the demos also load Jamoma's own 0.5.7 modules (filter~, degrade~, multidelay~, cueManager, sur.*) | 1037 | **open, the user decides later:** route A = convert to JamomaMax3's `j.*` (user's fork `seroito/JamomaMax3`, workspace `<DATA>/DATA/DEV/git/JamomaMax3`), route B = port Jamoma 0.5.7 itself to 64-bit Max 9. Requirements: the old GUI objects and the old demo patchers must work; cueManager may be dropped only if `j.cue` replaces it completely. Findings, sources (exact commits), sizes, risks: `notes/jamoma-0.5.7-research.md`; inventory: `notes/jcom-inventory.md`. |
+| Jamoma 0.5.7 `jcom.*` (parameter 582, message 215, oscroute 148, return 12, hub 10, in 8, init 6, initialized 5, send 4, out~ 3, in~ 2) + GUI `jcom.meter~` 32, `jcom.ui` 10; the demos also load Jamoma's own 0.5.7 modules (filter~, degrade~, multidelay~, cueManager, sur.*) | 1037 | **route B (user, 2026-12-09): port Jamoma 0.5.7 itself to 64-bit Max 9 as the Max package `Jamoma057`**, in its own fork/workspace: seroito/JamomaCore, `<DATA>/DATA/DEV/git/JamomaCore-0.5.7`, local branch `jamoma057` (research and plan: `port-notes/research.md` there; plan waits for the user's OK). The suite's patchers stay unchanged; no `jcom.*` → `j.*` conversion. Earlier research: `notes/jamoma-0.5.7-research.md`, inventory: `notes/jcom-inventory.md`. |
 | FTM 2.6 / Gabor (gbr.copy, ftm.iter, gbr.wind=, gbr.timer~, ftm.play, gbr.resample, gbr.ola~, gbr.fire~, ftm.inter, gbr.dline~, ftm.record) | 35 | installed: the user's 64-bit FTM package has them all |
-| CNMAT `randdist` | 53 | see below |
+| CNMAT `randdist` | 53 | Windows: CNMAT's v1.0.4e build works (user, 2026-12-09); macOS: own build, see below |
 | `freeverb~` (only the demo's `jmod.Zfreeverb~`) | 2 | later; Mac binary only in `dependencies/` |
 
 ## randdist
@@ -30,13 +30,14 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   v1.0.5 (the user's installed CNMAT Externals) has its help and refpage but no binary. The user tests
   it: copy `randdist.mxe64` into `Packages/CNMAT Externals/externals/`, open the `randdist` help, then
   the suite's control and modulate modules.
-- **Step 2, only if step 1 fails, and in any case for macOS** (no CNMAT release has a universal
+  **Result (user, 2026-12-09): works in Max 9 on Windows. Windows needs no build of our own.**
+- **Step 2, for macOS** (step 1 worked on Windows) (no CNMAT release has a universal
   `randdist.mxo`): build it here like `smooth-biquad~` in the user's oldbus repo (`externals/`
   with CMake + `max-sdk-base` submodule + GitHub Actions artifact), from CNMAT's current source
   (`src/randdist/` in CNMAT-Externs, version 2.1.6, already has a Windows branch for timing; the copy
   in `dependencies/randdist.c` is older and Mac-only). Extra: GSL as a static library in CI (vcpkg or
   from source), per Mac architecture, then `lipo`. GSL is GPL, so that binary is GPL.
-- **macOS build prepared (2026-12-04), not yet run on a Mac runner:** `externals/CMakeLists.txt`,
+- **macOS build prepared (2026-12-04); first run (47328382692) got no GitHub macOS runner (capacity) and was cancelled, re-run 2026-12-09 also got no runner. Since 2026-12-04 ~10:14 no `macos-latest` job of the user's repos got a runner (GitHub: "not acquired ... capacity constraints"); to check: Actions billing/limits, another label (`macos-15-intel`, `macos-14`), or a local Mac:** `externals/CMakeLists.txt`,
   `externals/randdist/` (CNMAT source unchanged, from CNMAT-Externs commit 400fd3b4, + `version.h`,
   `report_compiler.h`, CNMAT licence, README for the download), `externals/build-gsl.sh` (GSL 2.8 from
   ftp.gnu.org, sha256 checked, static, arm64 + x86_64, `lipo`), `.github/workflows/build-randdist.yml`
