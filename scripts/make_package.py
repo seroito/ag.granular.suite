@@ -28,6 +28,8 @@ Layout:
               (the module in a bpatcher, its HTML page, video tutorials, the demo)
   docs/refpages/ag.granular.suite/   <module>.maxref.xml for the 8 modules (scripts/module_docs.py, from
               the module's Jamoma HTML page and patcher); jcom.ui's "Open Reference Page" opens them
+  styles/     ag.granular.suite.maxstyle: the author's 2014 light look for number boxes, toggles, menus,
+              buttons and text fields without colours of their own (every patcher copy gets this style)
   License.txt, Readme.md, package-info.json
 Left out: Mac-only binaries (*.mxo), C sources and Xcode projects (dependencies/, freeverb~ sources), the
 randdist help (part of CNMAT Externals), scripts/, notes/, externals/ (build sources).
@@ -147,10 +149,55 @@ def fix_windows(patcher, window=True):
     return moved, states
 
 
+# The author's 2014 (Max 6.1) look for theme-coloured controls (user's choice "A", 2026-12-11): Max 9
+# draws number boxes, toggles, menus ... without colours of their own in its dark theme (deep black in the
+# light module panels, user test 6). A package style sets them per class; explicit colours keep priority,
+# so the author's own (0.39 borders, orange blink colours) stay. Slots as in Max 9's refpages
+# (dynamiccolor_default): number textcolor -> textcolor_inverse, tricolor -> accentcolor, htricolor ->
+# selectioncolor; toggle checkedcolor -> color, uncheckedcolor -> elementcolor; button blinkcolor -> color,
+# outlinecolor -> elementcolor; umenu bgfillcolor; textedit bordercolor -> elementcolor.
+STYLE = 'ag.granular.suite'
+GREY, PAPER, BORDER = [0.87, 0.87, 0.87, 1.0], [0.97, 0.97, 0.97, 1.0], [0.39, 0.39, 0.39, 1.0]
+BLACK, DARK, ORANGE = [0.0, 0.0, 0.0, 1.0], [0.2, 0.2, 0.2, 1.0], [1.0, 0.5, 0.0, 1.0]
+_NUMBER = {'bgcolor': GREY, 'textcolor_inverse': BLACK, 'accentcolor': BORDER, 'selectioncolor': ORANGE}
+STYLE_FILE = {
+    'name': STYLE, 'parentstyle': '', 'multi': 0,
+    'number': _NUMBER, 'flonum': dict(_NUMBER),
+    'toggle': {'bgcolor': GREY, 'color': DARK, 'elementcolor': [0.75, 0.75, 0.75, 1.0]},
+    'button': {'bgcolor': GREY, 'color': ORANGE, 'elementcolor': BORDER},
+    'umenu': {'bgfillcolor': {'type': 'color', 'color': GREY, 'color1': GREY, 'color2': GREY,
+                              'angle': 270.0, 'proportion': 0.39},
+              'textcolor_inverse': BLACK, 'color': BORDER, 'elementcolor': BORDER},
+    'textedit': {'bgcolor': PAPER, 'textcolor_inverse': BLACK, 'elementcolor': BORDER},
+}
+# textbutton draws with Live colours (live_control_*), which a style cannot set: explicit, where unset.
+TEXTBUTTON = {'bgcolor': [0.83, 0.83, 0.83, 1.0], 'textcolor': BLACK, 'bgoncolor': ORANGE, 'textoncolor': BLACK}
+
+
+def light_style(patcher):
+    """Give every patcher without a style of its own the package style, and textbuttons without a
+    background the author's grey. Returns (patchers, textbuttons) changed."""
+    np = nt = 0
+    if not patcher.get('style'):
+        patcher['style'] = STYLE
+        np += 1
+    for b in patcher.get('boxes', []):
+        b = b.get('box', {})
+        if b.get('maxclass') == 'textbutton' and 'bgcolor' not in b:
+            for k, v in TEXTBUTTON.items():
+                b.setdefault(k, list(v))
+            nt += 1
+        if isinstance(b.get('patcher'), dict):
+            p, t = light_style(b['patcher'])
+            np += p
+            nt += t
+    return np, nt
+
+
 def fix_package_patchers(out):
     """Apply color_labels and fix_windows to every copied patcher and help file (the originals stay
     unchanged). Returns {'labels', 'windows', 'states', 'files'}."""
-    c = dict(labels=0, windows=0, states=0, files=0)
+    c = dict(labels=0, windows=0, states=0, styled=0, textbuttons=0, files=0)
     for dp, dn, fn in os.walk(out):
         for f in fn:
             if not f.endswith(('.maxpat', '.maxhelp')):
@@ -164,13 +211,16 @@ def fix_package_patchers(out):
             p = data.get('patcher', {})
             n = color_labels(p)
             m, s = fix_windows(p)
-            if n or m or s:
+            ps, tb = light_style(p)
+            if n or m or s or ps or tb:
                 with open(path, 'w', encoding='utf-8', newline='\n') as fh:
                     json.dump(data, fh, indent='\t', ensure_ascii=False)
                     fh.write('\n')
                 c['labels'] += n
                 c['windows'] += m
                 c['states'] += s
+                c['styled'] += ps
+                c['textbuttons'] += tb
                 c['files'] += 1
     return c
 
@@ -251,7 +301,12 @@ def main():
 
     c = fix_package_patchers(out)
     print(f"module labels on jcom.ui given background and text colour: {c['labels']}; windows moved on "
-          f"screen: {c['windows']}; saved window states removed: {c['states']}; in {c['files']} files")
+          f"screen: {c['windows']}; saved window states removed: {c['states']}; patchers given the style "
+          f"{STYLE}: {c['styled']}; textbuttons given colours: {c['textbuttons']}; in {c['files']} files")
+    os.makedirs(os.path.join(out, 'styles'))
+    with open(os.path.join(out, 'styles', STYLE + '.maxstyle'), 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(STYLE_FILE, f, indent='\t')
+        f.write('\n')
 
     for f in ('License.txt', 'Readme.md'):
         shutil.copy2(os.path.join(ROOT, f), out)
