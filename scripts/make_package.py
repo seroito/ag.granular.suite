@@ -1,7 +1,14 @@
 #!/usr/bin/env python3
 """Assemble the Max package `ag.granular.suite` from this repository.
 
-Usage:  scripts/make_package.py [OUT]          (default OUT: build/package/ag.granular.suite)
+Usage:  scripts/make_package.py [--samples DIR] [OUT]    (default OUT: build/package/ag.granular.suite)
+
+--samples DIR  the demo's samples (downloaded from the link in Readme.md, not in this repository): copied
+               into OUT/media/samples. Max searches a package's media/ folder with its subfolders, so the
+               bare file names in jmod.ag.granular.engine~/example_sample_collection.txt are found. A folder
+               of the user's own in the package's patchers/ was left out of Max's file database (user test 5,
+               2026-12-10: "cannot open audio file", reason not found). Every name in the collection file is
+               checked; missing ones are listed.
 
 Why: Max searches only a package's standard folders (patchers/, help/, externals/, media/ ...), not other
 top-level folders. A copy of this repository in Packages leaves the module folders jmod.ag.granular.* off
@@ -26,6 +33,7 @@ Then copy OUT into Max 9's Packages folder (Documents/Max 9/Packages) and remove
 suite there, so no name is twice on the search path.
 """
 import json
+import re
 import os
 import shutil
 import sys
@@ -143,8 +151,30 @@ def copy_module(src, dst, helps):
     return n
 
 
+def copy_samples(src, out):
+    """Copy the demo's samples into media/samples; return the collection names that are missing."""
+    dst = os.path.join(out, 'media', 'samples')
+    n = 0
+    for dp, dn, fn in os.walk(src):
+        for f in fn:
+            if f.lower().endswith(('.wav', '.aif', '.aiff', '.txt')):
+                d = os.path.join(dst, os.path.relpath(os.path.join(dp, f), src))
+                os.makedirs(os.path.dirname(d), exist_ok=True)
+                shutil.copy2(os.path.join(dp, f), d)
+                n += 1
+    have = {f for _, _, fn in os.walk(dst) for f in fn}
+    with open(os.path.join(ROOT, 'jmod.ag.granular.engine~', 'example_sample_collection.txt'), encoding='latin-1') as fh:
+        want = re.findall(r'^#mess 2 row \d+ "([^"]+)"', fh.read(), re.M)
+    print(f'media/samples: {n} files; collection names: {len(want)}, missing: {len([w for w in want if w not in have])}')
+    return [w for w in want if w not in have]
+
+
 def main():
-    out = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'build', 'package', 'ag.granular.suite'))
+    args = sys.argv[1:]
+    samples = None
+    if args[:1] == ['--samples']:
+        samples, args = args[1], args[2:]
+    out = os.path.abspath(args[0] if args else os.path.join(ROOT, 'build', 'package', 'ag.granular.suite'))
     shutil.rmtree(out, ignore_errors=True)
     patchers, helps = os.path.join(out, 'patchers'), os.path.join(out, 'help')
     os.makedirs(patchers)
@@ -163,6 +193,9 @@ def main():
     shutil.copy2(os.path.join(ROOT, 'misc', 'fx_routing_cuelist.txt'), os.path.join(patchers, 'misc'))
     total += 1
 
+    if samples:
+        for w in copy_samples(samples, out):
+            print(f'warning: sample of example_sample_collection.txt missing: {w}')
     n, files = color_package_labels(out)
     print(f'module labels on jcom.ui given background and text colour: {n} in {files} files')
 
