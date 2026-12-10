@@ -17,6 +17,8 @@ the search path, and the demo's bpatchers print "bpatcher: error loading patcher
 this script only copies (user's decision: a package script). In the copies, module labels on jcom.ui get
 the background behind them and, if they have none, Jamoma's black text (`color_labels`; Max 9 themes draw
 unset labels light on light, and black alone would not read on the dark editing background).
+Windows that would open above or left of the screen get top 100 / left 0, and thispatcher objects lose
+their saved Mac window state (`fix_windows`).
 
 Layout:
   patchers/   the demo patcher and every module folder (jmod.ag.granular.*, jmod.ag.presetmixpad,
@@ -109,9 +111,42 @@ def color_labels(patcher):
     return n
 
 
-def color_package_labels(out):
-    """Apply color_labels to every copied patcher and help file (the originals stay unchanged)."""
-    total = files = 0
+TOP, LEFT = 100.0, 0.0
+
+
+def _saved_window_state(box):
+    """A thispatcher whose saved list replays a window state (window size, flags, savewindow) at load."""
+    t = box.get('text')
+    return (box.get('maxclass') == 'newobj' and isinstance(t, str) and t.split()[:1] == ['thispatcher']
+            and any(x in ('window', 'savewindow') for x in box.get('save', [])))
+
+
+def fix_windows(patcher, window=True):
+    """Same rule as JamomaCore-0.5.7 port-tools/check_windows.py: a window saved on a Mac at top 44 has
+    its title bar above the screen on Windows and cannot be moved (user test 6, 2026-12-11: the +
+    subpatcher in /control and /modulate). Windows get top >= 100, left >= 0; thispatcher objects lose
+    their saved window state. Returns (windows moved, saved states removed)."""
+    moved = states = 0
+    r = patcher.get('rect')
+    if window and isinstance(r, list) and len(r) == 4 and (r[1] < TOP or r[0] < LEFT):
+        patcher['rect'] = [max(r[0], LEFT), max(r[1], TOP), r[2], r[3]]
+        moved += 1
+    for b in patcher.get('boxes', []):
+        b = b.get('box', {})
+        if _saved_window_state(b):
+            b['save'] = ['#N', 'thispatcher', ';', '#Q', 'end', ';']
+            states += 1
+        if isinstance(b.get('patcher'), dict):
+            m, s = fix_windows(b['patcher'], window=b.get('maxclass') != 'bpatcher')
+            moved += m
+            states += s
+    return moved, states
+
+
+def fix_package_patchers(out):
+    """Apply color_labels and fix_windows to every copied patcher and help file (the originals stay
+    unchanged). Returns {'labels', 'windows', 'states', 'files'}."""
+    c = dict(labels=0, windows=0, states=0, files=0)
     for dp, dn, fn in os.walk(out):
         for f in fn:
             if not f.endswith(('.maxpat', '.maxhelp')):
@@ -122,14 +157,18 @@ def color_package_labels(out):
                     data = json.load(fh)
             except ValueError:
                 continue
-            n = color_labels(data.get('patcher', {}))
-            if n:
+            p = data.get('patcher', {})
+            n = color_labels(p)
+            m, s = fix_windows(p)
+            if n or m or s:
                 with open(path, 'w', encoding='utf-8', newline='\n') as fh:
                     json.dump(data, fh, indent='\t', ensure_ascii=False)
                     fh.write('\n')
-                total += n
-                files += 1
-    return total, files
+                c['labels'] += n
+                c['windows'] += m
+                c['states'] += s
+                c['files'] += 1
+    return c
 
 
 def copy_module(src, dst, helps):
@@ -196,8 +235,9 @@ def main():
     if samples:
         for w in copy_samples(samples, out):
             print(f'warning: sample of example_sample_collection.txt missing: {w}')
-    n, files = color_package_labels(out)
-    print(f'module labels on jcom.ui given background and text colour: {n} in {files} files')
+    c = fix_package_patchers(out)
+    print(f"module labels on jcom.ui given background and text colour: {c['labels']}; windows moved on "
+          f"screen: {c['windows']}; saved window states removed: {c['states']}; in {c['files']} files")
 
     for f in ('License.txt', 'Readme.md'):
         shutil.copy2(os.path.join(ROOT, f), out)
