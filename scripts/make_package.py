@@ -24,7 +24,10 @@ Layout:
   patchers/   the demo patcher and every module folder (jmod.ag.granular.*, jmod.ag.presetmixpad,
               jmod.Zfreeverb~) with presets (.xml), html, text files, abstractions and example sounds;
               misc/fx_routing_cuelist.txt
-  help/       *.maxhelp of the modules
+  help/       *.maxhelp of the modules: jmod.ag.presetmixpad's own, the others written by scripts/module_docs.py
+              (the module in a bpatcher, its HTML page, video tutorials, the demo)
+  docs/refpages/ag.granular.suite/   <module>.maxref.xml for the 8 modules (scripts/module_docs.py, from
+              the module's Jamoma HTML page and patcher); jcom.ui's "Open Reference Page" opens them
   License.txt, Readme.md, package-info.json
 Left out: Mac-only binaries (*.mxo), C sources and Xcode projects (dependencies/, freeverb~ sources), the
 randdist help (part of CNMAT Externals), scripts/, notes/, externals/ (build sources).
@@ -34,6 +37,7 @@ for jmod.Zfreeverb~.
 Then copy OUT into Max 9's Packages folder (Documents/Max 9/Packages) and remove any other copy of the
 suite there, so no name is twice on the search path.
 """
+import importlib.util
 import json
 import re
 import os
@@ -235,6 +239,16 @@ def main():
     if samples:
         for w in copy_samples(samples, out):
             print(f'warning: sample of example_sample_collection.txt missing: {w}')
+    # Reference pages and the missing help files of the modules (scripts/module_docs.py)
+    spec = importlib.util.spec_from_file_location('module_docs', os.path.join(ROOT, 'scripts', 'module_docs.py'))
+    docs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(docs)
+    pages, nhelp, added = docs.write(out)
+    print(f'docs/refpages/{docs.SUB}: {pages} reference pages ({added} entries newer than the HTML pages); '
+          f'help: {nhelp} help files written')
+    for problem in docs.check(out):
+        print(f'warning: {problem}')
+
     c = fix_package_patchers(out)
     print(f"module labels on jcom.ui given background and text colour: {c['labels']}; windows moved on "
           f"screen: {c['windows']}; saved window states removed: {c['states']}; in {c['files']} files")
