@@ -7,7 +7,8 @@ Why: Max searches only a package's standard folders (patchers/, help/, externals
 top-level folders. A copy of this repository in Packages leaves the module folders jmod.ag.granular.* off
 the search path, and the demo's bpatchers print "bpatcher: error loading patcher jmod.ag.granular.*"
 (user test 2, 2026-12-09; seen in Max's file database). The repository and its patchers stay unchanged;
-this script only copies (user's decision: a package script).
+this script only copies (user's decision: a package script). In the copies, module labels on jcom.ui
+without a colour of their own get Jamoma's black (`color_labels`; Max 9 themes draw them light on light).
 
 Layout:
   patchers/   the demo patcher and every module folder (jmod.ag.granular.*, jmod.ag.presetmixpad,
@@ -53,6 +54,49 @@ PACKAGE_INFO = {
 }
 
 
+def color_labels(patcher):
+    """Give module labels on jcom.ui Jamoma's black; returns how many. Same rule as
+    port-tools/check_label_colors.py in JamomaCore-0.5.7: a comment shown in presentation, on the jcom.ui
+    background, without a textcolor of its own. Max 5 drew such comments black; Max 9 takes the theme's text
+    colour, which with a dark theme is light grey on jcom.ui's light grey (user test 4, 2026-12-10)."""
+    boxes = [b['box'] for b in patcher.get('boxes', [])]
+    uis = [b.get('presentation_rect') or b.get('patching_rect') for b in boxes if b.get('maxclass') == 'jcom.ui']
+    n = 0
+    for b in boxes:
+        if 'patcher' in b:
+            n += color_labels(b['patcher'])
+        if b.get('maxclass') != 'comment' or not b.get('presentation') or 'textcolor' in b:
+            continue
+        x, y = (b.get('presentation_rect') or [0, 0])[:2]
+        if any(r and r[0] <= x < r[0] + r[2] and r[1] <= y < r[1] + r[3] for r in uis):
+            b['textcolor'] = [0.0, 0.0, 0.0, 1.0]
+            n += 1
+    return n
+
+
+def color_package_labels(out):
+    """Apply color_labels to every copied patcher and help file (the originals stay unchanged)."""
+    total = files = 0
+    for dp, dn, fn in os.walk(out):
+        for f in fn:
+            if not f.endswith(('.maxpat', '.maxhelp')):
+                continue
+            path = os.path.join(dp, f)
+            try:
+                with open(path, encoding='utf-8') as fh:
+                    data = json.load(fh)
+            except ValueError:
+                continue
+            n = color_labels(data.get('patcher', {}))
+            if n:
+                with open(path, 'w', encoding='utf-8', newline='\n') as fh:
+                    json.dump(data, fh, indent='\t', ensure_ascii=False)
+                    fh.write('\n')
+                total += n
+                files += 1
+    return total, files
+
+
 def copy_module(src, dst, helps):
     """Copy a module folder: patchers and their files to patchers/, .maxhelp to help/."""
     n = 0
@@ -91,6 +135,9 @@ def main():
     os.makedirs(os.path.join(patchers, 'misc'))
     shutil.copy2(os.path.join(ROOT, 'misc', 'fx_routing_cuelist.txt'), os.path.join(patchers, 'misc'))
     total += 1
+
+    n, files = color_package_labels(out)
+    print(f'module labels on jcom.ui coloured black: {n} in {files} files')
 
     for f in ('License.txt', 'Readme.md'):
         shutil.copy2(os.path.join(ROOT, f), out)
