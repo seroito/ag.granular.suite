@@ -205,7 +205,7 @@ def module_info(folder, std):
     patcher, osc, tutorials, related = MODULES[folder]
     p = read_patcher(os.path.join(ROOT, folder, patcher + '.maxpat'))
     h = os.path.join(ROOT, folder, patcher + '.html')
-    info = {'name': patcher, 'osc': osc, 'tutorials': tutorials, 'related': related, 'size': p['size'] or [300, 70],
+    info = {'name': patcher, 'folder': folder, 'osc': osc, 'tutorials': tutorials, 'related': related, 'size': p['size'] or [300, 70],
             'description': p['hub'].get('description', '').strip(),
             'type': p['hub'].get('module_type', 'control'), 'html': os.path.exists(h), 'added': 0}
     if info['html']:
@@ -258,6 +258,61 @@ ARGTYPE = {'integer': 'int', 'decimal': 'float', 'boolean': 'int', 'string': 'sy
            'msg_float': 'float', 'msg_symbol': 'symbol', 'msg_list': 'list', 'msg_generic': 'list'}
 
 
+def _box_name(b):
+    t = b.get('text')
+    return t if isinstance(t, str) else str(b.get('maxclass', ''))
+
+
+def _port_text(kind, partners):
+    """What an inlet or outlet of a module carries, from the box it is connected to inside the module."""
+    for n in partners:
+        w = n.split()
+        first = w[0] if w else ''
+        if first == 'jcom.hub':
+            return ('OSC messages to the module: the parameters and messages below' if kind == 'inlet'
+                    else 'OSC returns and messages from the module')
+        if first == 'jcom.in~':
+            return 'audio input (jcom.in~)'
+        if first == 'jcom.in':
+            return "messages to the module's algorithm (jcom.in)"
+        if first == 'jcom.oscroute':
+            return f'OSC messages for {w[1] if len(w) > 1 else "the module"}'
+        if first.startswith('jalg.sur.multi') or first == 'jcom.out~':
+            return 'audio output'
+        if 'engine_data_sync' in n:
+            return 'engine data: connect the data outlet of jmod.ag.granular.engine~'
+        if 'engineUID' in n or 'sample_replaced' in n or 'samplesSizeChanged' in n:
+            return 'engine data, for the engine data inlet of the other ag.granular modules'
+    rest = [n for n in partners if n]
+    return (f'to {rest[0]} inside the module' if kind == 'inlet' else f'from {rest[0]} inside the module') \
+        if rest else 'not connected inside the module (no output)' if kind == 'outlet' else 'not used inside the module'
+
+
+def ports(name, folder):
+    """(inlets, outlets): the module patcher's inlet and outlet boxes left to right, each described by the
+    box it connects to inside (the boxes have no comments)."""
+    try:
+        with open(os.path.join(ROOT, folder, name + '.maxpat'), encoding='utf-8') as f:
+            p = json.load(f)['patcher']
+    except (OSError, ValueError, KeyError):
+        return [], []
+    boxes = {b['box']['id']: b['box'] for b in p.get('boxes', [])}
+    lines = [l['patchline'] for l in p.get('lines', [])]
+    res = []
+    for kind in ('inlet', 'outlet'):
+        own = sorted((b for b in boxes.values() if b.get('maxclass') == kind),
+                     key=lambda b: (b.get('patching_rect') or [0])[0])
+        texts = []
+        for b in own:
+            if kind == 'inlet':
+                partners = [_box_name(boxes[l['destination'][0]]) for l in lines if l['source'][0] == b['id']]
+            else:
+                partners = [_box_name(boxes[l['source'][0]]) for l in lines if l['destination'][0] == b['id']]
+            texts.append(b.get('comment') or _port_text(kind, partners))
+        res.append(texts)
+    return res[0], res[1]
+
+
 def refpage(info):
     q = {"'": '&apos;'}
     name, desc = info['name'], _fix(info['description']) or info['name']
@@ -277,7 +332,16 @@ def refpage(info):
          '\t</metadatalist>', '', '\t<objarglist>',
          "\t\t<objarg name='OSC-name' optional='1' type='symbol'>",
          '\t\t\t<digest>Name of the module in the OSC namespace (bpatcher argument)</digest>',
-         '\t\t</objarg>', '\t</objarglist>', '', '\t<methodlist>']
+         '\t\t</objarg>', '\t</objarglist>', '']
+    ins, outs = ports(name, info['folder'])
+    for kind, texts in (('inlet', ins), ('outlet', outs)):
+        if texts:
+            x.append(f'\t<{kind}list>')
+            for i, t in enumerate(texts):
+                typ = 'signal' if 'audio' in t else 'anything'
+                x += [f"\t\t<{kind} id='{i}' type='{typ}'>", f'\t\t\t<digest>{escape(t)}</digest>', f'\t\t</{kind}>']
+            x += [f'\t</{kind}list>', '']
+    x += ['\t<methodlist>']
     for kind, label in (('Parameters', 'Parameter'), ('Messages', 'Message')):
         for e in info[kind]:
             t = e.get('type', 'generic')
@@ -492,6 +556,8 @@ def check(out):
                 bad.append(f'{r}: root is not <c74object name="{patcher}">')
             if not dom.getElementsByTagName('method'):
                 bad.append(f'{r}: no parameters or messages')
+            if not dom.getElementsByTagName('inlet'):
+                bad.append(f'{r}: no inlets (Max reference pages list them; user test 7)')
         except (OSError, Exception) as e:  # noqa: BLE001 - any parse error is a finding
             bad.append(f'{r}: {e}')
         try:
