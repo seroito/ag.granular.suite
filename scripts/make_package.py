@@ -85,6 +85,21 @@ def _light(color):
     return 0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2] >= 0.5
 
 
+def _overlaps(box, boxes):
+    """True if box overlaps (more than 1 pixel each way) another box shown in presentation, other than the
+    backgrounds it sits on (jcom.ui, panel). Same rule as JamomaCore-0.5.7 port-tools/check_label_colors.py."""
+    r = box.get('presentation_rect')
+    if not r:
+        return False
+    for o in boxes:
+        q = o.get('presentation_rect')
+        if o is box or not o.get('presentation') or not q or o.get('maxclass') in ('jcom.ui', 'panel'):
+            continue
+        if min(r[0] + r[2], q[0] + q[2]) - max(r[0], q[0]) > 1 and min(r[1] + r[3], q[1] + q[3]) - max(r[1], q[1]) > 1:
+            return True
+    return False
+
+
 def color_labels(patcher):
     """Give module labels on jcom.ui their own colours; returns how many. Same rule as
     port-tools/check_label_colors.py in JamomaCore-0.5.7: a comment shown in presentation, on jcom.ui,
@@ -112,7 +127,10 @@ def color_labels(patcher):
         x, y = (b.get('presentation_rect') or [0, 0])[:2]
         for r, bg in uis:
             if r[0] <= x < r[0] + r[2] and r[1] <= y < r[1] + r[3]:
-                b['bgcolor'] = list(bg)
+                # a label over another box gets no background, which would cover that box (Max 5 drew labels
+                # transparent; user test 7: /mixpad "column:" and "ROWS:" hid their number boxes)
+                if not _overlaps(b, boxes):
+                    b['bgcolor'] = list(bg)
                 if 'textcolor' not in b:
                     b['textcolor'] = [0.0, 0.0, 0.0, 1.0] if _light(bg) else [1.0, 1.0, 1.0, 1.0]
                 n += 1

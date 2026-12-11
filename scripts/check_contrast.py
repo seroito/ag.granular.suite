@@ -16,9 +16,11 @@ Where a colour comes from, as in Max 9 (refpages, dynamiccolor_default, user tes
       message textcolor -> textcolor_inverse; number/flonum/attrui/textedit bgcolor -> bgcolor;
       message/umenu bgfillcolor -> bgfillcolor; textbutton textcolor -> live_control_fg_off, bgcolor ->
       live_control_bg; panel bgfillcolor -> live_control_bg.
-  - behind a comment without its own opaque background: the topmost box drawn before it in the same patcher
-    whose presentation rectangle holds the comment's centre and that paints a background (panel, jcom.ui,
-    bpatcher with a bgcolor), else the patcher's own background, else the theme's locked_bgcolor.
+  - behind a comment without its own opaque background: the topmost box below it in the same patcher whose
+    presentation rectangle holds the comment's centre and that paints a background (panel, jcom.ui, bpatcher
+    with a bgcolor): first the boxes drawn before it, then the background layer (jcom.ui, which Jamoma
+    creates with JBOX_BACKGROUND, and boxes with background 1) wherever they are in the file; else the
+    patcher's own background, else the theme's locked_bgcolor.
 Text whose colour and background both come from the theme is the theme's own pair and is not reported.
 
 --fix (package copies only; make_package.py): only adds colours, see fix(). The author's hue stays where the
@@ -144,7 +146,11 @@ def colours(patcher, boxes, i, style, th):
     r = prect(b)
     if r and (own_bg is None or own_bg[3] < 1.0):
         cx, cy = r[0] + r[2] / 2, r[1] + r[3] / 2
-        for o in reversed(boxes[:i]):
+        # front to back: the normal layer below b, then the background layer (jcom.ui is JBOX_BACKGROUND,
+        # boxes with background 1), whatever their place in the file
+        back = lambda o: o.get('maxclass') == 'jcom.ui' or bool(o.get('background'))
+        order = [o for o in reversed(boxes[:i]) if not back(o)] + [o for o in reversed(boxes) if back(o) and o is not b]
+        for o in order:
             orc = prect(o) if o.get('presentation') else None
             p = painter(o, style, th) if orc else None
             if p and orc[0] <= cx < orc[0] + orc[2] and orc[1] <= cy < orc[1] + orc[3]:
