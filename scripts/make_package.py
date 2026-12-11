@@ -333,9 +333,16 @@ def copy_samples(src, out):
 def main():
     args = sys.argv[1:]
     samples = None
-    if args[:1] == ['--samples']:
+    if args[:1] == ['--samples'] and len(args) >= 2:
         samples, args = args[1], args[2:]
+    if len(args) > 1 or any(a.startswith('-') for a in args):
+        sys.exit(__doc__)   # unknown option or a lone --samples: never taken for the output folder
     out = os.path.abspath(args[0] if args else os.path.join(ROOT, 'build', 'package', 'ag.granular.suite'))
+    # OUT is deleted and rebuilt: only a folder this script made (a wrong argument, e.g. the samples folder
+    # without --samples, must not be deleted)
+    own = {'docs', 'help', 'media', 'patchers', 'styles', 'License.txt', 'Readme.md', 'package-info.json'}
+    if os.path.isdir(out) and not set(os.listdir(out)) <= own:
+        sys.exit(f'{out} is not a package made by this script (has {sorted(set(os.listdir(out)) - own)}): not deleted')
     shutil.rmtree(out, ignore_errors=True)
     patchers, helps = os.path.join(out, 'patchers'), os.path.join(out, 'help')
     os.makedirs(patchers)
