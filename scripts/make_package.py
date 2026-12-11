@@ -18,7 +18,8 @@ this script only copies (user's decision: a package script). In the copies, modu
 the background behind them and, if they have none, Jamoma's black text (`color_labels`; Max 9 themes draw
 unset labels light on light, and black alone would not read on the dark editing background).
 Windows that would open above or left of the screen get top 100 / left 0, and thispatcher objects lose
-their saved Mac window state (`fix_windows`).
+their saved Mac window state (`fix_windows`). Every thispatcher that gets "front" gets a hidden jcom.place (Jamoma057) left of it,
+so the window opens on the display of its parent window (`place_windows`).
 
 Layout:
   patchers/   the demo patcher and every module folder (jmod.ag.granular.*, jmod.ag.presetmixpad,
@@ -194,10 +195,75 @@ def light_style(patcher):
     return np, nt
 
 
+# Windows brought up with thispatcher "front" open at the saved position, on the main display; Jamoma057's
+# jcom.place (left of the thispatcher, Max sends right to left, so it runs after the window is open) moves
+# the window to its parent window's display. Same rule as JamomaCore-0.5.7 port-tools/check_window_place.py
+# (user's request 2026-12-11, after lp.mrsnorris did this in their LitterPower fork).
+def _words(box):
+    t = box.get('text')
+    return t.split() if isinstance(t, str) else []
+
+
+def _sends_front(box, outlet, depth=0):
+    """True if outlet `outlet` of box sends the message front (message box, trigger argument, or a
+    subpatcher outlet fed by one)."""
+    w = _words(box)
+    if box.get('maxclass') == 'message':
+        text = box.get('text') if isinstance(box.get('text'), str) else ''
+        return any(part.split()[:1] == ['front'] for part in text.split(';')[0].split(','))
+    if w and w[0] in ('t', 'trigger'):
+        return outlet < len(w) - 1 and w[1 + outlet] == 'front'
+    sub = box.get('patcher')
+    if isinstance(sub, dict) and box.get('maxclass') != 'bpatcher' and depth < 8:
+        bs = {b['box']['id']: b['box'] for b in sub.get('boxes', [])}
+        outs = sorted((b for b in bs.values() if b.get('maxclass') == 'outlet'),
+                      key=lambda b: (b.get('patching_rect') or [0])[0])
+        if outlet >= len(outs):
+            return False
+        oid = outs[outlet]['id']
+        return any(l['patchline']['destination'][0] == oid and l['patchline']['source'][0] in bs
+                   and _sends_front(bs[l['patchline']['source'][0]], l['patchline']['source'][1], depth + 1)
+                   for l in sub.get('lines', []))
+    return False
+
+
+def place_windows(patcher):
+    """Add a hidden jcom.place left of every thispatcher that gets front, fed by the same outlet.
+    Returns the number added."""
+    added = 0
+    bs = {b['box']['id']: b['box'] for b in patcher.get('boxes', [])}
+    lines = [l['patchline'] for l in patcher.get('lines', [])]
+    for l in list(lines):
+        dst, src = bs.get(l['destination'][0]), bs.get(l['source'][0])
+        if not dst or not src or _words(dst)[:1] != ['thispatcher'] or not _sends_front(src, l['source'][1]):
+            continue
+        r = dst.get('patching_rect') or [0, 0, 0, 0]
+        if any(m['source'] == l['source'] and _words(bs.get(m['destination'][0], {}))[:1] == ['jcom.place']
+               and (bs[m['destination'][0]].get('patching_rect') or [0])[0] < r[0] for m in lines):
+            continue
+        x = r[0] - 80.0 if r[0] >= 80.0 else 0.0
+        if x >= r[0]:
+            print(f'warning: thispatcher {dst.get("id")} at x {r[0]}: no room for jcom.place left of it')
+            continue
+        n = max([int(i[4:]) for i in bs if re.fullmatch(r'obj-\d+', i)] + [0]) + 1
+        box = {'id': f'obj-{n}', 'maxclass': 'newobj', 'text': 'jcom.place', 'hidden': 1,
+               'numinlets': 1, 'numoutlets': 0, 'patching_rect': [x, r[1], 70.0, 22.0]}
+        patcher['boxes'].append({'box': box})
+        bs[box['id']] = box
+        line = {'source': list(l['source']), 'destination': [box['id'], 0]}
+        patcher['lines'].append({'patchline': line})
+        lines.append(line)
+        added += 1
+    for b in bs.values():
+        if isinstance(b.get('patcher'), dict):
+            added += place_windows(b['patcher'])
+    return added
+
+
 def fix_package_patchers(out):
     """Apply color_labels and fix_windows to every copied patcher and help file (the originals stay
     unchanged). Returns {'labels', 'windows', 'states', 'files'}."""
-    c = dict(labels=0, windows=0, states=0, styled=0, textbuttons=0, files=0)
+    c = dict(labels=0, windows=0, states=0, styled=0, textbuttons=0, placed=0, files=0)
     for dp, dn, fn in os.walk(out):
         for f in fn:
             if not f.endswith(('.maxpat', '.maxhelp')):
@@ -212,7 +278,8 @@ def fix_package_patchers(out):
             n = color_labels(p)
             m, s = fix_windows(p)
             ps, tb = light_style(p)
-            if n or m or s or ps or tb:
+            pl = place_windows(p)
+            if n or m or s or ps or tb or pl:
                 with open(path, 'w', encoding='utf-8', newline='\n') as fh:
                     json.dump(data, fh, indent='\t', ensure_ascii=False)
                     fh.write('\n')
@@ -221,6 +288,7 @@ def fix_package_patchers(out):
                 c['states'] += s
                 c['styled'] += ps
                 c['textbuttons'] += tb
+                c['placed'] += pl
                 c['files'] += 1
     return c
 
@@ -302,7 +370,8 @@ def main():
     c = fix_package_patchers(out)
     print(f"module labels on jcom.ui given background and text colour: {c['labels']}; windows moved on "
           f"screen: {c['windows']}; saved window states removed: {c['states']}; patchers given the style "
-          f"{STYLE}: {c['styled']}; textbuttons given colours: {c['textbuttons']}; in {c['files']} files")
+          f"{STYLE}: {c['styled']}; textbuttons given colours: {c['textbuttons']}; jcom.place beside "
+          f"thispatcher front: {c['placed']}; in {c['files']} files")
     os.makedirs(os.path.join(out, 'styles'))
     with open(os.path.join(out, 'styles', STYLE + '.maxstyle'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(STYLE_FILE, f, indent='\t')
