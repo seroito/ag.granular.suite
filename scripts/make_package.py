@@ -179,11 +179,16 @@ TEXTBUTTON = {'bgcolor': [0.83, 0.83, 0.83, 1.0], 'textcolor': BLACK, 'bgoncolor
 
 def light_style(patcher):
     """Give every patcher without a style of its own the package style, and textbuttons without a
-    background the author's grey. Returns (patchers, textbuttons) changed."""
+    background the author's grey. A patcher with the package style also carries the style itself in its
+    "styles" list, as Max 9 saves it (same rule as JamomaCore-0.5.7 port-tools/check_light_style.py; user
+    test 7: controls still drawn by the theme with only the name). Returns (patchers, textbuttons) changed."""
     np = nt = 0
     if not patcher.get('style'):
         patcher['style'] = STYLE
         np += 1
+    if patcher['style'] == STYLE and not any(isinstance(s, dict) and s.get('name') == STYLE
+                                             for s in patcher.get('styles') or []):
+        patcher.setdefault('styles', []).append(json.loads(json.dumps(STYLE_FILE)))
     for b in patcher.get('boxes', []):
         b = b.get('box', {})
         if b.get('maxclass') == 'textbutton' and 'bgcolor' not in b:
