@@ -330,6 +330,18 @@ def copy_samples(src, out):
     return [w for w in want if w not in have]
 
 
+
+def is_own_package(folder, name):
+    """True if FOLDER is missing, empty, or a package whose package-info.json carries NAME (every Max 9 package
+    has a package-info.json, so the file alone proves nothing; its name does). Guards the deletes below."""
+    if not os.path.isdir(folder) or not os.listdir(folder):
+        return True
+    try:
+        with open(os.path.join(folder, 'package-info.json'), encoding='utf-8') as f:
+            return json.load(f).get('name') == name
+    except (OSError, ValueError, AttributeError):
+        return False
+
 def main():
     args = sys.argv[1:]
     samples = None
@@ -340,9 +352,8 @@ def main():
     out = os.path.abspath(args[0] if args else os.path.join(ROOT, 'build', 'package', 'ag.granular.suite'))
     # OUT is deleted and rebuilt: only a folder this script made (a wrong argument, e.g. the samples folder
     # without --samples, must not be deleted)
-    own = {'docs', 'help', 'media', 'patchers', 'styles', 'License.txt', 'Readme.md', 'package-info.json'}
-    if os.path.isdir(out) and not set(os.listdir(out)) <= own:
-        sys.exit(f'{out} is not a package made by this script (has {sorted(set(os.listdir(out)) - own)}): not deleted')
+    if not is_own_package(out, PACKAGE_INFO['name']):
+        sys.exit(f'{out} is not an {PACKAGE_INFO["name"]} package (package-info.json with that name): not deleted')
     shutil.rmtree(out, ignore_errors=True)
     patchers, helps = os.path.join(out, 'patchers'), os.path.join(out, 'help')
     os.makedirs(patchers)
