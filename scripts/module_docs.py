@@ -493,7 +493,8 @@ def main():
             print(b)
         print(f'module docs: {len(bad)} problems in {len(MODULES)} modules')
         return 1 if bad else 0
-    if len(args) != 1:
+    if len(args) != 1 or args[0].startswith('-'):
+        # an option alone (e.g. --check without OUT, --help) is no output folder (it once wrote into ./--check)
         print(__doc__)
         return 2
     pages, helps, added = write(args[0])
