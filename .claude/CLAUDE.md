@@ -56,8 +56,9 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   "fps=1/8,scale=480:-1,tile=3x5" -frames:v 1 OUT.png`. Speech: whisper.cpp (user's OK, 2026-12-12), built in
   `build/local/whisper.cpp` (gitignored; rebuild: `git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git`,
   `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`, `cmake --build build -j8 --target whisper-cli`,
-  `sh ./models/download-ggml-model.sh small`); audio `ffmpeg -i V -ar 16000 -ac 1 -c:a pcm_s16le A.wav`; transcripts in
-  `build/local/video-transcripts/`.
+  `sh ./models/download-ggml-model.sh small`); then `scripts/transcribe_videos.sh <video folder>` writes the missing
+  transcripts to `build/local/video-transcripts/` (tutorial_04 read 2026-12-12: matches the readme; demo-mixpad is
+  music only).
 
 ## Rules
 
