@@ -19,6 +19,8 @@ import os
 import sys
 
 ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..'))
+if len(sys.argv) > 2 or not os.path.isdir(ROOT):   # an option or a wrong path: no empty inventory
+    sys.exit(__doc__)
 SKIP_ATTR_VALUES = {'description'}  # free text: only counted
 STD_UI_KEYS = {'maxclass', 'id', 'patching_rect', 'presentation_rect', 'presentation', 'numinlets',
                'numoutlets', 'outlettype', 'fontname', 'fontsize', 'fontface', 'hidden', 'ignoreclick',
