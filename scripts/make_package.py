@@ -29,6 +29,8 @@ Layout:
               (the module in a bpatcher, its HTML page, video tutorials, the demo)
   docs/refpages/ag.granular.suite/   <module>.maxref.xml for the 8 modules (scripts/module_docs.py, from
               the module's Jamoma HTML page and patcher); jcom.ui's "Open Reference Page" opens them
+  interfaces/ ag.granular.suite-obj-qlookup.json: the modules in Max 9's autocomplete and object browser
+              (scripts/module_docs.py)
   styles/     ag.granular.suite.maxstyle: the author's 2014 light look for number boxes, toggles, menus,
               buttons and text fields without colours of their own (every patcher copy gets this style)
   License.txt, Readme.md, package-info.json

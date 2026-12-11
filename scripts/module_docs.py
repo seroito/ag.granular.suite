@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Reference pages and help patchers for the suite's modules, written into a package copy.
 
-Usage:  scripts/module_docs.py OUT            write OUT/docs/refpages/ag.granular.suite/<module>.maxref.xml
-                                              and OUT/help/<module>.maxhelp (an existing help file is kept)
+Usage:  scripts/module_docs.py OUT            write OUT/docs/refpages/ag.granular.suite/<module>.maxref.xml,
+                                              OUT/help/<module>.maxhelp (an existing help file is kept) and
+                                              OUT/interfaces/ag.granular.suite-obj-qlookup.json (Max 9's lookup)
         scripts/module_docs.py --check OUT    check that every module has both and that they load
 
 Why: the suite shipped one help file (jmod.ag.presetmixpad) and no reference pages; jcom.ui's menu items
@@ -45,6 +46,7 @@ VIMEO = {
     'mix': ('4. Presetmixpad', 'https://vimeo.com/24724712'),
 }
 # module folder -> (patcher, OSC name in the help file, tutorials, modules it works with)
+QLOOKUP = 'ag.granular.suite-obj-qlookup.json'   # in OUT/interfaces
 MODULES = {
     'jmod.ag.granular.engine~': ('jmod.ag.granular.engine~', 'help_engine~', ['intro'],
                                  ['jmod.ag.granular.control', 'jmod.ag.granular.livebuffer~']),
@@ -443,9 +445,12 @@ def write(out):
     os.makedirs(os.path.join(out, 'help'), exist_ok=True)
     pages = helps = 0
     added = 0
+    lookup = {}
     for folder in MODULES:
         info = module_info(folder, std)
         added += info['added']
+        lookup[info['name']] = {'digest': _fix(_sentence(_fix(info['description']) or info['name'])),
+                                'module': 'ag.granular.suite', 'category': ['ag.granular.suite']}
         with open(os.path.join(ref, info['name'] + '.maxref.xml'), 'w', encoding='utf-8', newline='\n') as f:
             f.write(refpage(info))
         pages += 1
@@ -455,6 +460,11 @@ def write(out):
                 json.dump(helppatcher(info), f, indent='\t', ensure_ascii=False)
                 f.write('\n')
             helps += 1
+    # Max 9's object lookup (autocomplete, object browser), as Jamoma057's interfaces/ (user, 2026-12-11)
+    os.makedirs(os.path.join(out, 'interfaces'), exist_ok=True)
+    with open(os.path.join(out, 'interfaces', QLOOKUP), 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(lookup, f, indent='\t', ensure_ascii=False, sort_keys=True)
+        f.write('\n')
     return pages, helps, added
 
 
@@ -462,6 +472,16 @@ def check(out):
     """Problems: a module without a reference page or help file, one that does not load, a help file
     without the module in it, a reference page without parameters or messages."""
     bad = []
+    q = os.path.join(out, 'interfaces', QLOOKUP)
+    try:
+        with open(q, encoding='utf-8') as f:
+            lookup = json.load(f)
+        names = [patcher for patcher, *_r in MODULES.values()]
+        bad += [f'{q}: no entry for {n}' for n in names if n not in lookup]
+        bad += [f'{q}: entry {n} is no module' for n in lookup if n not in names]
+        bad += [f'{q}: {n} has no digest' for n, e in lookup.items() if not e.get('digest')]
+    except (OSError, ValueError, AttributeError) as e:
+        bad.append(f'{q}: {e}')
     for folder, (patcher, *_r) in MODULES.items():
         r = os.path.join(out, 'docs', 'refpages', SUB, patcher + '.maxref.xml')
         h = os.path.join(out, 'help', patcher + '.maxhelp')
