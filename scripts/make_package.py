@@ -401,6 +401,12 @@ def main():
     with open(os.path.join(out, 'styles', STYLE + '.maxstyle'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(STYLE_FILE, f, indent='\t')
         f.write('\n')
+    # Text in presentation views readable in every Max 9 theme (WCAG 4.5:1; user test 7): scripts/check_contrast.py,
+    # the same file as JamomaCore-0.5.7 port-tools/check_contrast.py (check_restart_prompt.py --suite compares them)
+    spec = importlib.util.spec_from_file_location('check_contrast', os.path.join(ROOT, 'scripts', 'check_contrast.py'))
+    contrast = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(contrast)
+    contrast.main(['--fix', out])
 
     for f in ('License.txt', 'Readme.md'):
         shutil.copy2(os.path.join(ROOT, f), out)
