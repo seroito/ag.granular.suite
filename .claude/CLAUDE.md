@@ -48,6 +48,11 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   `<tmp>/stub/mach/mach.h` is empty and `<tmp>/stub/mach/mach_time.h` declares
   `uint64_t mach_absolute_time(void);`. A Windows build of our own (vcpkg GSL) is not set up.
 
+## User tests
+
+- Tracked in the test case workbook of JamomaCore-0.5.7, `build/local/testcases/test-cases-jamoma057.ods`
+  (gitignored; rules in JamomaCore's `.claude/CLAUDE.md`). Suite cases there too (component "ag.granular.suite").
+
 ## Sources outside the repository
 
 - **The author's 2011 tutorial videos** (Max 5, Mac): `<DATA>/DATA/EDU/software/MAX/ag.granular/`: `demo-mixpad.mp4`,
