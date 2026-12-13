@@ -18,7 +18,8 @@ Where a colour comes from, as in Max 9 (refpages, dynamiccolor_default, user tes
       live_control_bg; panel bgfillcolor -> live_control_bg.
   - behind a comment without its own opaque background: the topmost box below it in the same patcher whose
     presentation rectangle holds the comment's centre and that paints a background (panel, jcom.ui, bpatcher
-    with a bgcolor): first the boxes drawn before it, then the background layer (jcom.ui, which Jamoma
+    with a bgcolor): first the boxes after it in the file (Max draws a later box further back), then the
+    background layer (jcom.ui, which Jamoma
     creates with JBOX_BACKGROUND, and boxes with background 1) wherever they are in the file; else the
     patcher's own background, else the theme's locked_bgcolor.
 Text whose colour and background both come from the theme is the theme's own pair and is not reported.
@@ -146,10 +147,12 @@ def colours(patcher, boxes, i, style, th):
     r = prect(b)
     if r and (own_bg is None or own_bg[3] < 1.0):
         cx, cy = r[0] + r[2] / 2, r[1] + r[3] / 2
-        # front to back: the normal layer below b, then the background layer (jcom.ui is JBOX_BACKGROUND,
-        # boxes with background 1), whatever their place in the file
+        # front to back: the normal layer below b, which is the boxes AFTER b in the file (a later box is drawn
+        # further back: in Max 9's own help files every panel under text comes after that text, 582 of 582,
+        # 2026-12-13; the first version took the boxes before b and missed 10 suite and 22 Jamoma057 texts),
+        # then the background layer (jcom.ui is JBOX_BACKGROUND, boxes with background 1), wherever they are
         back = lambda o: o.get('maxclass') == 'jcom.ui' or bool(o.get('background'))
-        order = [o for o in reversed(boxes[:i]) if not back(o)] + [o for o in reversed(boxes) if back(o) and o is not b]
+        order = [o for o in boxes[i + 1:] if not back(o)] + [o for o in boxes if back(o) and o is not b]
         for o in order:
             orc = prect(o) if o.get('presentation') else None
             p = painter(o, style, th) if orc else None
@@ -284,18 +287,24 @@ def self_test():
     be found, and nothing after --fix. Also the theme's own pair (no colours at all) must not be found."""
     def box(i, **kw):
         return {'box': dict({'id': f'obj-{i}', 'presentation': 1}, **kw)}
+    # boxes in file order as Max saves them: a panel comes after the text it holds (drawn further back)
     patcher = {'openinpresentation': 1, 'boxes': [
-        box(1, maxclass='panel', bgcolor=[0.95, 0.95, 0.95, 1.0], presentation_rect=[0, 0, 300, 200]),
         box(2, maxclass='comment', text='parameters:', presentation_rect=[10, 10, 80, 20]),
         box(3, maxclass='textbutton', text='FREEZE', bgcolor=[0.83, 0.83, 0.83, 1.0],
             textcolor=[1.0, 1.0, 1.0, 1.0], presentation_rect=[10, 40, 60, 20]),
         box(4, maxclass='comment', text='B', textcolor=[1.0, 0.0, 0.0, 1.0], presentation_rect=[400, 10, 20, 20]),
         box(5, maxclass='comment', text='theme pair', presentation_rect=[400, 40, 80, 20]),
+        box(1, maxclass='panel', bgcolor=[0.95, 0.95, 0.95, 1.0], presentation_rect=[0, 0, 300, 200]),
+        # counter-test of the first version's order: this panel comes BEFORE its comment, so it is in front
+        # of it, not behind; the black comment then lies on the theme background (dark: unreadable)
+        box(6, maxclass='panel', bgcolor=[0.95, 0.95, 0.95, 1.0], presentation_rect=[0, 300, 300, 100]),
+        box(7, maxclass='comment', text='Map from', textcolor=[0.0, 0.0, 0.0, 1.0],
+            presentation_rect=[10, 310, 80, 20]),
     ]}
     found = []
     check(patcher, 'self-test', {}, THEMES, 4.5, found)
     ids = sorted(b['id'] for _, b, _ in found)
-    ok = ids == ['obj-2', 'obj-3', 'obj-4']
+    ok = ids == ['obj-2', 'obj-3', 'obj-4', 'obj-7']
     fixed = []
     check(patcher, 'self-test', {}, THEMES, 4.5, [], do_fix=True)
     check(patcher, 'self-test', {}, THEMES, 4.5, fixed)
