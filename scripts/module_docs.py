@@ -410,13 +410,14 @@ def helppatcher(info):
 
     def comment(text, rect, size=12, **kw):
         i = nid()
-        boxes.append(_box(i, 'comment', rect, text=text, fontsize=size, linecount=max(1, text.count('\n') + 1), **kw))
+        kw.setdefault('linecount', max(1, text.count('\n') + 1))
+        boxes.append(_box(i, 'comment', rect, text=text, fontsize=size, **kw))
         return f'obj-{i}'
 
     comment(info['name'], [20, 12, width - 40, 33], 24)
     comment(_fix(info['description']) or info['name'], [20, 48, width - 40, 21], 14)
     comment('A Jamoma 0.5.7 module of the ag.granular.suite by Adrian Gierakowski (2014). Needs the Jamoma057 '
-            'package; the granular modules also need FTM.', [20, 72, width - 40, 20], 11)
+            'package; the granular modules also need FTM.', [20, 72, width - 40, 34], 11, linecount=2)
     bp = nid()
     boxes.append(_box(bp, 'bpatcher', [20, 110, w, h], name=info['name'] + '.maxpat', args=[info['osc']],
                       numinlets=1, numoutlets=1, outlettype=[''], embed=0, offset=[0.0, 0.0]))

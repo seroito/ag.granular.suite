@@ -4,7 +4,8 @@
 Usage:  check_contrast.py [--min RATIO] [--theme FILE.maxtheme]... [--list] [--fix] PACKAGE_OR_FILE...
         check_contrast.py --self-test
 
-For every text (in the patching view, and in the presentation view where a patcher opens in it: comment, message, number, flonum, attrui, textedit, umenu,
+For every text (in the patching view, and in the presentation view where a patcher opens in it: comment,
+message, number, flonum, attrui, textedit, umenu,
 textbutton) the check works out the colour Max 9 draws the text in and the colour behind it, for several
 Max 9 themes, and computes the WCAG 2 contrast ratio. Text below the minimum (default 4.5, WCAG AA for normal
 text) in any theme is reported; exit status 1 when there is any.

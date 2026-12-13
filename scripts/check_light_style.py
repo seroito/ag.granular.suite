@@ -16,8 +16,8 @@ What --fix writes, in package copies only:
     test 6). A section sets Max 9's colour slots, which objects map to their attributes (refpages,
     dynamiccolor_default). The first version had class sections only; Max then drew object boxes (which it did
     not name) in the style's grey too.
-  - every patcher and subpatcher in patchers/ and help/ without a style of its own gets "style": NAME and carries
-    the style in its "styles" list, as Max 9 saves it.
+  - every patcher and subpatcher in patchers/, help/, examples/ and extras/ without a style of its own gets
+    "style": NAME and carries the style in its "styles" list, as Max 9 saves it.
   - every patcher gets a page colour: "bgcolor" (locked) and "editing_bgcolor" (unlocked), as Cycling '74's own
     launch patchers have them. A patcher's own colour stays, also for the unlocked view.
   - every patcher gets syntax_objectcolor, syntax_objargcolor, syntax_attributecolor and syntax_attrargcolor:
@@ -25,6 +25,7 @@ What --fix writes, in package copies only:
     An object box's own "textcolor" does not win over syntax colouring (calibration, 2026-12-13).
   - panel and textbutton draw with Live colours (live_control_*), which a style cannot set: a panel without a fill
     and a textbutton without a bgcolor get light grey, black text and orange when on, explicitly.
+  - a patcher with a dark page of its own gets light patch cords (patcher attribute patchlinecolor).
 Colours set on an object keep priority, so the authors' own colours stay.
 
 Without --fix: lists what is missing, exit status 1 if anything (run it on a built package). The
@@ -77,6 +78,8 @@ def page(patcher):
         new['bgcolor'] = list(PAGE)
     if not patcher.get('editing_bgcolor'):      # a transparent page (bpatcher) is light while it is edited
         new['editing_bgcolor'] = list(own) if own and (len(own) < 4 or own[3] >= 1.0) else list(PAGE)
+    if own and (len(own) < 4 or own[3] >= 1.0) and luminance(own) < 0.2 and 'patchlinecolor' not in patcher:
+        new['patchlinecolor'] = [0.75, 0.75, 0.75, 1.0]     # the style's dark cords vanish on a dark page
     for k, v in SYNTAX.items():
         if k not in patcher:
             new[k] = list(v)
@@ -139,7 +142,7 @@ def run(pkg, name=None, do_fix=False):
             f.write('\n')
     elif missing:
         problems.append(f'{sf}: missing or old: {", ".join(missing)}')
-    for sub in ('patchers', 'help'):
+    for sub in ('patchers', 'help', 'examples', 'extras'):
         for dp, dn, fn in os.walk(os.path.join(pkg, sub)):
             for fname in sorted(fn):
                 if not fname.endswith(('.maxpat', '.maxhelp')):
@@ -203,6 +206,8 @@ def self_test():
         errors.append("an author's own colour was changed")
     if b[3]['patcher']['editing_bgcolor'][0] != 1.0 or b[4]['patcher']['editing_bgcolor'] != PAGE:
         errors.append('page colour of the unlocked view')
+    if page({'bgcolor': [0.36, 0.36, 0.36, 1.0]}).get('patchlinecolor', [0])[0] < 0.7 or 'patchlinecolor' in page({}):
+        errors.append('cords on a dark page')       # the suite's demo (2026-12-13)
     if [s['name'] for s in p['styles']] != ['S'] or 'default' not in p['styles'][0]:
         errors.append('old style not replaced')
     for k, c in SYNTAX.items():

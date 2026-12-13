@@ -22,7 +22,10 @@ their saved Mac window state (`fix_windows`). Every thispatcher that gets "front
 so the window opens on the display of its parent window (`place_windows`).
 
 Layout:
-  patchers/   the demo patcher and every module folder (jmod.ag.granular.*, jmod.ag.presetmixpad,
+  extras/     ag.granular.suite.maxpat, the start page (Max's Extras menu, Package Manager's Launch button)
+  examples/   the two demo patchers
+  icon.png, media/ag.granular.suite.logo.png   logo (scripts/make_logo.py)
+  patchers/   every module folder (jmod.ag.granular.*, jmod.ag.presetmixpad,
               jmod.Zfreeverb~) with presets (.xml), html, text files, abstractions and example sounds;
               misc/fx_routing_cuelist.txt
   help/       *.maxhelp of the modules: jmod.ag.presetmixpad's own, the others written by scripts/module_docs.py
@@ -53,6 +56,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODULES = ('jmod.ag.granular.control', 'jmod.ag.granular.engine~', 'jmod.ag.granular.livebuffer~',
            'jmod.ag.granular.livebuffer.display', 'jmod.ag.granular.modulate', 'jmod.ag.granular.play',
            'jmod.ag.granular.record', 'jmod.ag.presetmixpad')
+LIVE_DEMO = 'ag.granular.suite.demo.all+live.maxpat'
+LOGO = 'ag.granular.suite.logo.png'
 FREEVERB = os.path.join('misc', 'jmod.Zfreeverb~_from_Jamoma_UserLib_Z')
 KEEP = ('.maxpat', '.maxhelp', '.xml', '.html', '.txt', '.wav', '.aif', '.aiff', '.js', '.png', '.jpg')
 
@@ -65,7 +70,10 @@ PACKAGE_INFO = {
     "description": "Granular synthesis modules for Max (2014), packaged for Max 9. Needs the Jamoma057, "
                    "FTM and CNMAT Externals packages.",
     "tags": ["granular", "jamoma", "ftm"],
-    "homepatcher": "ag.granular.suite.demo.all.maxpat",
+    "homepatcher": "ag.granular.suite.maxpat",
+    "extends": "",
+    "extensible": 0,
+    "package_extra": {"copyright": "Copyright (c) Adrian Gierakowski"},
     "max_version_min": "9.0",
     "max_version_max": "none",
     "os": {"windows": {"platform": ["x64"], "min_version": "10"}},
@@ -250,10 +258,12 @@ def fix_package_patchers(out):
             except ValueError:
                 continue
             p = data.get('patcher', {})
+            old = p.get('dependency_cache')
+            p['dependency_cache'] = []       # 2014 paths of the author's Mac; Max finds the files by name
             n = color_labels(p)
             m, s = fix_windows(p)
             pl = place_windows(p)
-            if n or m or s or pl:
+            if n or m or s or pl or old:
                 with open(path, 'w', encoding='utf-8', newline='\n') as fh:
                     json.dump(data, fh, indent='\t', ensure_ascii=False)
                     fh.write('\n')
@@ -314,6 +324,26 @@ def is_own_package(folder, name):
     except (OSError, ValueError, AttributeError):
         return False
 
+
+def make_launcher(out, docs):
+    """Launch patcher (Extras menu, Package Manager), logo and icon: scripts/package_layout.py, the same file as in
+    JamomaCore-0.5.7 port-tools. The logo is drawn by scripts/make_logo.py."""
+    spec = importlib.util.spec_from_file_location('package_layout', os.path.join(ROOT, 'scripts', 'package_layout.py'))
+    layout = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(layout)
+    layout.write(out, PACKAGE_INFO['homepatcher'], layout.launch(
+        'ag.granular.suite', 'Granular synthesis modules by Adrian Gierakowski (2014), packaged for Max 9',
+        'Needs the packages Jamoma057, FTM (64-bit) and CNMAT Externals (with randdist). Start with the demo: it '
+        'shows all modules connected.', LOGO, [
+            ('Start', [('Demo: all modules', docs.DEMO), ('Demo: all modules + live input', LIVE_DEMO)]),
+            ('Video tutorials (2011)', [docs.VIMEO[k] for k in docs.VIMEO]),
+            ('Help for modules', [(p, p + '.maxhelp') for p, *_ in docs.MODULES.values()])]))
+    logo = os.path.join(ROOT, 'scripts', 'assets', LOGO)
+    os.makedirs(os.path.join(out, 'media'), exist_ok=True)
+    shutil.copy2(logo, os.path.join(out, 'media', LOGO))
+    shutil.copy2(logo, os.path.join(out, 'icon.png'))
+
+
 def main():
     args = sys.argv[1:]
     samples = None
@@ -331,12 +361,16 @@ def main():
     os.makedirs(patchers)
     os.makedirs(helps)
 
-    shutil.copy2(os.path.join(ROOT, 'ag.granular.suite.demo.all.maxpat'), patchers)
+    # demos in examples/, as in Cycling '74's own packages (scripts/package_layout.py); all refer to them by name
+    examples = os.path.join(out, 'examples')
+    os.makedirs(examples)
+    shutil.copy2(os.path.join(ROOT, 'ag.granular.suite.demo.all.maxpat'), examples)
     total = 1
     for m in MODULES:
         n = copy_module(os.path.join(ROOT, m), os.path.join(patchers, m), helps)
         print(f'patchers/{m}: {n} files')
         total += n
+    shutil.move(os.path.join(patchers, 'jmod.ag.granular.livebuffer~', LIVE_DEMO), examples)
     n = copy_module(os.path.join(ROOT, FREEVERB), os.path.join(patchers, 'jmod.Zfreeverb~'), helps)
     print(f'patchers/jmod.Zfreeverb~: {n} files (freeverb~ itself is not included)')
     total += n
@@ -357,6 +391,7 @@ def main():
     for problem in docs.check(out):
         print(f'warning: {problem}')
 
+    make_launcher(out, docs)
     c = fix_package_patchers(out)
     print(f"module labels on jcom.ui given background and text colour: {c['labels']}; windows moved on "
           f"screen: {c['windows']}; saved window states removed: {c['states']}; jcom.place beside "
