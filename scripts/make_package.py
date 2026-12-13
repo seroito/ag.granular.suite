@@ -436,6 +436,13 @@ def main():
     live = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(live)
     print(f'live displays: {len(live.run(out, fix=True))} fixed, {len(live.run(out))} left')
+    # faults of the original control and modulate modules and of the cue list: scripts/module_fixes.py
+    spec = importlib.util.spec_from_file_location('module_fixes', os.path.join(ROOT, 'scripts', 'module_fixes.py'))
+    fixes = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fixes)
+    print(f'module fixes: {len(fixes.run(out, fix=True))} done')
+    for problem in fixes.run(out):
+        print(f'warning: {problem}')
     c = fix_package_patchers(out)
     print(f"module labels on jcom.ui given background and text colour: {c['labels']}; windows moved on "
           f"screen: {c['windows']}; saved window states removed: {c['states']}; jcom.place beside "
