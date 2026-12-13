@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assemble the Max package `ag.granular.suite` from this repository.
 
-Usage:  scripts/make_package.py [--samples DIR] [OUT]    (default OUT: build/package/ag.granular.suite)
+Usage:  scripts/make_package.py [--samples DIR] [--videos DIR] [OUT]    (default OUT: build/package/ag.granular.suite)
 
 --samples DIR  the demo's samples (downloaded from the link in Readme.md, not in this repository): copied
                into OUT/media/samples. Max searches a package's media/ folder with its subfolders, so the
@@ -9,6 +9,9 @@ Usage:  scripts/make_package.py [--samples DIR] [OUT]    (default OUT: build/pac
                of the user's own in the package's patchers/ was left out of Max's file database (user test 5,
                2026-12-10: "cannot open audio file", reason not found). Every name in the collection file is
                checked; missing ones are listed.
+
+--videos DIR   the author's tutorial videos (the user's own copies, not in this repository): copied into
+               OUT/media/videos, and the dead web links to them open these files (scripts/local_videos.py).
 
 Why: Max searches only a package's standard folders (patchers/, help/, externals/, media/ ...), not other
 top-level folders. A copy of this repository in Packages leaves the module folders jmod.ag.granular.* off
@@ -346,9 +349,13 @@ def make_launcher(out, docs):
 
 def main():
     args = sys.argv[1:]
-    samples = None
-    if args[:1] == ['--samples'] and len(args) >= 2:
-        samples, args = args[1], args[2:]
+    given = {'--samples': None, '--videos': None}
+    while args[:1] and args[0] in given and len(args) >= 2:
+        given[args[0]], args = args[1], args[2:]
+    samples, videos = given['--samples'], given['--videos']
+    for folder in (samples, videos):
+        if folder and not os.path.isdir(folder):
+            sys.exit(f'{folder} is no folder: nothing built')
     if len(args) > 1 or any(a.startswith('-') for a in args):
         sys.exit(__doc__)   # unknown option or a lone --samples: never taken for the output folder
     out = os.path.abspath(args[0] if args else os.path.join(ROOT, 'build', 'package', 'ag.granular.suite'))
@@ -392,6 +399,16 @@ def main():
         print(f'warning: {problem}')
 
     make_launcher(out, docs)
+    if videos:
+        spec = importlib.util.spec_from_file_location('local_videos', os.path.join(ROOT, 'scripts', 'local_videos.py'))
+        local = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(local)
+        copied, links, missing = local.run(out, videos)
+        print(f'media/videos: {copied} videos, {links} links repaired')
+        for m in missing:
+            print(f'warning: video missing in {videos}: {m}')
+        for problem in local.check(out):
+            print(f'warning: {problem}')
     c = fix_package_patchers(out)
     print(f"module labels on jcom.ui given background and text colour: {c['labels']}; windows moved on "
           f"screen: {c['windows']}; saved window states removed: {c['states']}; jcom.place beside "
