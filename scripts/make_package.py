@@ -31,8 +31,8 @@ Layout:
               the module's Jamoma HTML page and patcher); jcom.ui's "Open Reference Page" opens them
   interfaces/ ag.granular.suite-obj-qlookup.json: the modules in Max 9's autocomplete and object browser
               (scripts/module_docs.py)
-  styles/     ag.granular.suite.maxstyle: the author's 2014 light look for number boxes, toggles, menus,
-              buttons and text fields without colours of their own (every patcher copy gets this style)
+  styles/     ag.granular.suite.maxstyle: the fixed light look, the same in every Max theme (every patcher
+              copy gets this style, a light page and dark text in its object boxes: check_light_style.py)
   License.txt, Readme.md, package-info.json
 Left out: Mac-only binaries (*.mxo), C sources and Xcode projects (dependencies/, freeverb~ sources), the
 randdist help (part of CNMAT Externals), scripts/, notes/, externals/ (build sources).
@@ -170,56 +170,6 @@ def fix_windows(patcher, window=True):
     return moved, states
 
 
-# The author's 2014 (Max 6.1) look for theme-coloured controls (user's choice "A", 2026-12-11): Max 9
-# draws number boxes, toggles, menus ... without colours of their own in its dark theme (deep black in the
-# light module panels, user test 6). A package style sets them per class; explicit colours keep priority,
-# so the author's own (0.39 borders, orange blink colours) stay. Slots as in Max 9's refpages
-# (dynamiccolor_default): number textcolor -> textcolor_inverse, tricolor -> accentcolor, htricolor ->
-# selectioncolor; toggle checkedcolor -> color, uncheckedcolor -> elementcolor; button blinkcolor -> color,
-# outlinecolor -> elementcolor; umenu bgfillcolor; textedit bordercolor -> elementcolor.
-STYLE = 'ag.granular.suite'
-GREY, PAPER, BORDER = [0.87, 0.87, 0.87, 1.0], [0.97, 0.97, 0.97, 1.0], [0.39, 0.39, 0.39, 1.0]
-BLACK, DARK, ORANGE = [0.0, 0.0, 0.0, 1.0], [0.2, 0.2, 0.2, 1.0], [1.0, 0.5, 0.0, 1.0]
-_NUMBER = {'bgcolor': GREY, 'textcolor_inverse': BLACK, 'accentcolor': BORDER, 'selectioncolor': ORANGE}
-STYLE_FILE = {
-    'name': STYLE, 'parentstyle': '', 'multi': 0,
-    'number': _NUMBER, 'flonum': dict(_NUMBER),
-    'toggle': {'bgcolor': GREY, 'color': DARK, 'elementcolor': [0.75, 0.75, 0.75, 1.0]},
-    'button': {'bgcolor': GREY, 'color': ORANGE, 'elementcolor': BORDER},
-    'umenu': {'bgfillcolor': {'type': 'color', 'color': GREY, 'color1': GREY, 'color2': GREY,
-                              'angle': 270.0, 'proportion': 0.39},
-              'textcolor_inverse': BLACK, 'color': BORDER, 'elementcolor': BORDER},
-    'textedit': {'bgcolor': PAPER, 'textcolor_inverse': BLACK, 'elementcolor': BORDER},
-}
-# textbutton draws with Live colours (live_control_*), which a style cannot set: explicit, where unset.
-TEXTBUTTON = {'bgcolor': [0.83, 0.83, 0.83, 1.0], 'textcolor': BLACK, 'bgoncolor': ORANGE, 'textoncolor': BLACK}
-
-
-def light_style(patcher):
-    """Give every patcher without a style of its own the package style, and textbuttons without a
-    background the author's grey. A patcher with the package style also carries the style itself in its
-    "styles" list, as Max 9 saves it (same rule as JamomaCore-0.5.7 port-tools/check_light_style.py; user
-    test 7: controls still drawn by the theme with only the name). Returns (patchers, textbuttons) changed."""
-    np = nt = 0
-    if not patcher.get('style'):
-        patcher['style'] = STYLE
-        np += 1
-    if patcher['style'] == STYLE and not any(isinstance(s, dict) and s.get('name') == STYLE
-                                             for s in patcher.get('styles') or []):
-        patcher.setdefault('styles', []).append(json.loads(json.dumps(STYLE_FILE)))
-    for b in patcher.get('boxes', []):
-        b = b.get('box', {})
-        if b.get('maxclass') == 'textbutton' and 'bgcolor' not in b:
-            for k, v in TEXTBUTTON.items():
-                b.setdefault(k, list(v))
-            nt += 1
-        if isinstance(b.get('patcher'), dict):
-            p, t = light_style(b['patcher'])
-            np += p
-            nt += t
-    return np, nt
-
-
 # Windows brought up with thispatcher "front" open at the saved position, on the main display; Jamoma057's
 # jcom.place (left of the thispatcher, Max sends right to left, so it runs after the window is open) moves
 # the window to its parent window's display. Same rule as JamomaCore-0.5.7 port-tools/check_window_place.py
@@ -288,7 +238,7 @@ def place_windows(patcher):
 def fix_package_patchers(out):
     """Apply color_labels and fix_windows to every copied patcher and help file (the originals stay
     unchanged). Returns {'labels', 'windows', 'states', 'files'}."""
-    c = dict(labels=0, windows=0, states=0, styled=0, textbuttons=0, placed=0, files=0)
+    c = dict(labels=0, windows=0, states=0, placed=0, files=0)
     for dp, dn, fn in os.walk(out):
         for f in fn:
             if not f.endswith(('.maxpat', '.maxhelp')):
@@ -302,17 +252,14 @@ def fix_package_patchers(out):
             p = data.get('patcher', {})
             n = color_labels(p)
             m, s = fix_windows(p)
-            ps, tb = light_style(p)
             pl = place_windows(p)
-            if n or m or s or ps or tb or pl:
+            if n or m or s or pl:
                 with open(path, 'w', encoding='utf-8', newline='\n') as fh:
                     json.dump(data, fh, indent='\t', ensure_ascii=False)
                     fh.write('\n')
                 c['labels'] += n
                 c['windows'] += m
                 c['states'] += s
-                c['styled'] += ps
-                c['textbuttons'] += tb
                 c['placed'] += pl
                 c['files'] += 1
     return c
@@ -412,14 +359,17 @@ def main():
 
     c = fix_package_patchers(out)
     print(f"module labels on jcom.ui given background and text colour: {c['labels']}; windows moved on "
-          f"screen: {c['windows']}; saved window states removed: {c['states']}; patchers given the style "
-          f"{STYLE}: {c['styled']}; textbuttons given colours: {c['textbuttons']}; jcom.place beside "
+          f"screen: {c['windows']}; saved window states removed: {c['states']}; jcom.place beside "
           f"thispatcher front: {c['placed']}; in {c['files']} files")
-    os.makedirs(os.path.join(out, 'styles'))
-    with open(os.path.join(out, 'styles', STYLE + '.maxstyle'), 'w', encoding='utf-8', newline='\n') as f:
-        json.dump(STYLE_FILE, f, indent='\t')
-        f.write('\n')
-    # Text in presentation views readable in every Max 9 theme (WCAG 4.5:1; user test 7): scripts/check_contrast.py,
+    # The fixed light look: page, object boxes and text the same in every Max theme, as the author drew them
+    # (user's choice "B", 2026-12-13): scripts/check_light_style.py, the same file as in JamomaCore-0.5.7 port-tools
+    spec = importlib.util.spec_from_file_location('check_light_style',
+                                                  os.path.join(ROOT, 'scripts', 'check_light_style.py'))
+    light = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(light)
+    _, n = light.run(out, PACKAGE_INFO['name'], do_fix=True)
+    print(f'fixed light look: {light.summary(n)}')
+    # Text readable in every view and every Max 9 theme (WCAG 4.5:1; user test 7): scripts/check_contrast.py,
     # the same file as JamomaCore-0.5.7 port-tools/check_contrast.py (check_restart_prompt.py --suite compares them)
     spec = importlib.util.spec_from_file_location('check_contrast', os.path.join(ROOT, 'scripts', 'check_contrast.py'))
     contrast = importlib.util.module_from_spec(spec)

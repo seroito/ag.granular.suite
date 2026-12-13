@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Check the readability of text in presentation views: text colour against the colour behind it.
+"""Check the readability of text in patchers: text colour against the colour behind it.
 
 Usage:  check_contrast.py [--min RATIO] [--theme FILE.maxtheme]... [--list] [--fix] PACKAGE_OR_FILE...
         check_contrast.py --self-test
 
-For every text in a presentation view (comment, message, number, flonum, attrui, textedit, umenu,
+For every text (in the patching view, and in the presentation view where a patcher opens in it: comment, message, number, flonum, attrui, textedit, umenu,
 textbutton) the check works out the colour Max 9 draws the text in and the colour behind it, for several
 Max 9 themes, and computes the WCAG 2 contrast ratio. Text below the minimum (default 4.5, WCAG AA for normal
 text) in any theme is reported; exit status 1 when there is any.
 
 Where a colour comes from, as in Max 9 (refpages, dynamiccolor_default, user test 7, 2026-12-11):
   - the box's own attribute, else the package style (styles/*.maxstyle of a package given as argument, used
-    by a patcher whose "style" names it), else the theme slot of that attribute:
+    by a patcher whose "style" names it: the section of the class, else the slot in its "default" section),
+    else the theme slot of that attribute:
       comment textcolor -> textcolor; number/flonum/attrui/textedit/umenu textcolor -> textcolor_inverse;
       message textcolor -> textcolor_inverse; number/flonum/attrui/textedit bgcolor -> bgcolor;
       message/umenu bgfillcolor -> bgfillcolor; textbutton textcolor -> live_control_fg_off, bgcolor ->
@@ -27,7 +28,9 @@ Text whose colour and background both come from the theme is the theme's own pai
 --fix (package copies only; make_package.py): only adds colours, see fix(). The author's hue stays where the
 text has one; it is moved towards black or white only as far as the ratio needs. A comment on a background that
 changes with the theme gets a background of its own (light grey 0.949 for dark text, dark grey 0.3 for light
-text, never black: user, test 7).
+text, never black: user, test 7). The presentation view comes first; a text in the patching view is only changed when
+that leaves the presentation view readable (a white label on a dark panel may lie on the light page while it is
+edited; --list shows these, they do not count as errors).
 
 Themes: without --theme, the built-in table of five Max 9 themes (values from Max 9.x's
 resources/interfaces/themes and the user's followlivetheme.maxtheme, 2026-12-11): default, light, live-dark,
@@ -108,8 +111,8 @@ def ratio(a, b):
     return (la + 0.05) / (lb + 0.05)
 
 
-def prect(box):
-    return box.get('presentation_rect') or box.get('patching_rect')
+def prect(box, view='presentation'):
+    return (box.get('presentation_rect') if view == 'presentation' else None) or box.get('patching_rect')
 
 
 def styled(box, attr, style):
@@ -121,6 +124,10 @@ def styled(box, attr, style):
         s = style.get(box.get('maxclass'), {})
         c = color(s.get(attr)) or color(s.get(attr + '_color')) or \
             (color(s.get('textcolor_inverse')) if attr == 'textcolor' and box.get('maxclass') != 'comment' else None)
+        if c is None and box.get('maxclass') in TEXT:
+            t = TEXT[box['maxclass']]
+            slot = t[1] if attr == t[0] else t[3] if attr == t[2] else None
+            c = color(style.get('default', {}).get(slot)) if slot else None
     return c
 
 
@@ -136,15 +143,20 @@ def painter(box, style, theme):
     return None
 
 
-def colours(patcher, boxes, i, style, th):
+def colours(patcher, boxes, i, style, th, view='presentation'):
     """(text RGB, background RGB, text from theme, background from theme) of boxes[i] in theme th."""
     b = boxes[i]
     c = b.get('maxclass')
     tattr, tslot, battr, bslot = TEXT[c]
     tc = styled(b, tattr, style)
     own_bg = styled(b, battr, style)
+    pb = (color(patcher.get('editing_bgcolor')) if view == 'patching' else None) or \
+        color(patcher.get('locked_bgcolor')) or color(patcher.get('bgcolor'))
+    # behind a see-through page (a bpatcher's) lies another patcher of the package: the style's page, if it has one
+    under = color(((style or {}).get('default') or {}).get('locked_bgcolor')) or th['locked_bgcolor']
+    page = over(pb, under) if pb else th['locked_bgcolor']
     behind = None
-    r = prect(b)
+    r = prect(b, view)
     if r and (own_bg is None or own_bg[3] < 1.0):
         cx, cy = r[0] + r[2] / 2, r[1] + r[3] / 2
         # front to back: the normal layer below b, which is the boxes AFTER b in the file (a later box is drawn
@@ -154,14 +166,13 @@ def colours(patcher, boxes, i, style, th):
         back = lambda o: o.get('maxclass') == 'jcom.ui' or bool(o.get('background'))
         order = [o for o in boxes[i + 1:] if not back(o)] + [o for o in boxes if back(o) and o is not b]
         for o in order:
-            orc = prect(o) if o.get('presentation') else None
+            orc = prect(o, view) if view == 'patching' or o.get('presentation') else None
             p = painter(o, style, th) if orc else None
             if p and orc[0] <= cx < orc[0] + orc[2] and orc[1] <= cy < orc[1] + orc[3]:
-                behind = over(p, th['locked_bgcolor']) if p[3] < 1.0 else p[:3]
+                behind = over(p, page)      # a see-through panel mixes with the patcher's page
                 break
-    if behind is None:
-        pb = color(patcher.get('locked_bgcolor')) or color(patcher.get('bgcolor'))
-        behind = over(pb, th['locked_bgcolor']) if pb else None
+    if behind is None and pb:
+        behind = page
     bg_theme = behind is None and own_bg is None
     base = behind or th['locked_bgcolor']
     if own_bg is not None:
@@ -188,7 +199,7 @@ def readable(text, bg, minimum):
 LIGHT_BG, DARK_BG = [0.949, 0.949, 0.949, 1.0], [0.3, 0.3, 0.3, 1.0]   # no black (user, test 7)
 
 
-def fix(b, patcher, boxes, i, style, themes, minimum):
+def fix(b, patcher, boxes, i, style, themes, minimum, view='presentation'):
     """Give b colours that read in every theme. Only adds colours: the text keeps its hue where it has one.
       - background the same in every theme: the text colour, moved towards black or white as far as needed;
       - background from the theme: a comment gets a background of its own (light grey for dark text, dark
@@ -196,7 +207,7 @@ def fix(b, patcher, boxes, i, style, themes, minimum):
         background; then the text as above. Text without a colour of its own gets plain black or white."""
     c = b.get('maxclass')
     tattr, tslot, battr, bslot = TEXT[c]
-    per = [colours(patcher, boxes, i, style, th) for th in themes.values()]
+    per = [colours(patcher, boxes, i, style, th, view) for th in themes.values()]
     bgs = {tuple(round(x, 3) for x in p[1]) for p in per}
     if len(bgs) > 1:
         t0 = per[0][0] if not per[0][2] else [0.0, 0.0, 0.0]     # theme text: Max 5's black
@@ -205,7 +216,7 @@ def fix(b, patcher, boxes, i, style, themes, minimum):
         if battr == 'bgfillcolor':
             b['bgfillcolor'] = {'type': 'color', 'color': list(new_bg), 'color1': list(new_bg),
                                 'color2': list(new_bg), 'angle': 270.0, 'proportion': 0.39}
-        per = [colours(patcher, boxes, i, style, th) for th in themes.values()]
+        per = [colours(patcher, boxes, i, style, th, view) for th in themes.values()]
     text, bg = per[0][0], per[0][1]
     if all(ratio(p[0], p[1]) >= minimum for p in per):
         return
@@ -220,31 +231,49 @@ def fix(b, patcher, boxes, i, style, themes, minimum):
             b['textoncolor'] = readable(on_t[:3], on_bg[:3], minimum)
 
 
-def check(patcher, where, styles, themes, minimum, found, shown=False, do_fix=False):
+def worst_of(patcher, boxes, i, style, themes, minimum, view):
+    """(theme, ratio, text, background) of the theme in which boxes[i] reads worst, if below minimum."""
+    worst = None
+    for name, th in themes.items():
+        text, bg, t_theme, bg_theme = colours(patcher, boxes, i, style, th, view)
+        if t_theme and bg_theme:
+            continue                    # the theme's own pair
+        q = ratio(text, bg)
+        if q < minimum and (worst is None or q < worst[1]):
+            worst = (name, q, text, bg)
+    return worst
+
+
+def check(patcher, where, styles, themes, minimum, found, shown=False, do_fix=False, editing=None):
+    """Append (where, box, worst) to found; texts low only while a patcher is edited, whose colours the
+    presentation view needs, go to the list editing."""
     shown = shown or bool(patcher.get('openinpresentation'))
     style = styles.get(patcher.get('style', ''))
     boxes = [b['box'] for b in patcher.get('boxes', []) if 'box' in b]
     for i, b in enumerate(boxes):
         if isinstance(b.get('patcher'), dict):
             check(b['patcher'], where + ' > ' + str(b.get('text', b.get('id'))), styles, themes, minimum, found,
-                  shown and b.get('maxclass') == 'bpatcher', do_fix)
+                  shown and b.get('maxclass') == 'bpatcher', do_fix, editing)
         c = b.get('maxclass')
-        if not shown or not b.get('presentation') or c not in TEXT or b.get('hidden'):
+        if c not in TEXT or b.get('hidden') or (c == 'comment' and not str(b.get('text', '')).strip()):
             continue
-        if c == 'comment' and not str(b.get('text', '')).strip():
-            continue
-        worst = None
-        for name, th in themes.items():
-            text, bg, t_theme, bg_theme = colours(patcher, boxes, i, style, th)
-            if t_theme and bg_theme:
-                continue                    # the theme's own pair
-            q = ratio(text, bg)
-            if q < minimum and (worst is None or q < worst[1]):
-                worst = (name, q, text, bg)
-        if worst:
+        presented = shown and bool(b.get('presentation'))
+        for view in (['presentation'] if presented else []) + ['patching']:
+            worst = worst_of(patcher, boxes, i, style, themes, minimum, view)
+            if not worst:
+                continue
+            if view == 'patching' and presented:
+                trial = dict(b)
+                tb = boxes[:i] + [trial] + boxes[i + 1:]
+                fix(trial, patcher, tb, i, style, themes, minimum, view)
+                if any(worst_of(patcher, tb, i, style, themes, minimum, v) for v in ('presentation', 'patching')):
+                    if editing is not None:
+                        editing.append((where, b, worst))
+                    continue
             if do_fix:
-                fix(b, patcher, boxes, i, style, themes, minimum)
-            found.append((where, b, worst))
+                fix(b, patcher, boxes, i, style, themes, minimum, view)
+            if not any(x[1] is b for x in found[-1:]):
+                found.append((where, b, worst))
 
 
 def load_styles(paths):
@@ -309,6 +338,24 @@ def self_test():
     check(patcher, 'self-test', {}, THEMES, 4.5, [], do_fix=True)
     check(patcher, 'self-test', {}, THEMES, 4.5, fixed)
     ok = ok and not fixed
+    # fixed light look (2026-12-13): the "default" section counts, and the patching view is checked too
+    light = {'S': {'default': {'textcolor': [0.0, 0.0, 0.0, 1.0]}}}
+    p2 = {'style': 'S', 'bgcolor': [0.95, 0.95, 0.95, 1.0], 'editing_bgcolor': [0.95, 0.95, 0.95, 1.0], 'boxes': [
+        {'box': {'id': 'black', 'maxclass': 'comment', 'text': 'x', 'patching_rect': [0, 0, 50, 20]}},
+        {'box': {'id': 'yellow', 'maxclass': 'comment', 'text': 'x', 'textcolor': [1.0, 1.0, 0.0, 1.0],
+                 'patching_rect': [0, 30, 50, 20]}}]}
+    # a see-through panel on the light page stays light (jcom.hub help, 2026-12-13)
+    p2['boxes'] += [{'box': {'id': 'on-panel', 'maxclass': 'comment', 'text': 'x', 'patching_rect': [0, 60, 50, 20]}},
+                    {'box': {'id': 'pan', 'maxclass': 'panel', 'bgcolor': [0.9, 0.9, 0.9, 0.1],
+                             'patching_rect': [0, 55, 90, 40]}}]
+    found = []
+    check(p2, 'self-test', light, THEMES, 4.5, found)
+    ok = ok and [b['id'] for _, b, _ in found] == ['yellow']
+    # the jcom.ramp~ help as the user saw it: black comment on the theme's page, patching view only
+    found = []
+    check({'boxes': [{'box': {'id': 'h', 'maxclass': 'comment', 'text': 'x', 'textcolor': [0.0, 0.0, 0.0, 1.0],
+                              'patching_rect': [0, 0, 50, 20]}}]}, 'self-test', {}, THEMES, 4.5, found)
+    ok = ok and len(found) == 1
     print(f'self-test: found {ids}, after --fix {len(fixed)}: {"ok" if ok else "FAILED"}')
     return 0 if ok else 1
 
@@ -344,7 +391,7 @@ def main(argv):
         return usage()
     themes = themes or THEMES
     styles = load_styles([p for p in paths if os.path.isdir(p)])
-    found = []
+    found, editing = [], []
     for f in files(paths):
         try:
             with open(f, encoding='utf-8') as h:
@@ -354,17 +401,18 @@ def main(argv):
         if not isinstance(d.get('patcher'), dict):
             continue
         n = len(found)
-        check(d['patcher'], f, styles, themes, minimum, found, do_fix=do_fix)
+        check(d['patcher'], f, styles, themes, minimum, found, do_fix=do_fix, editing=editing)
         if do_fix and len(found) > n:
             with open(f, 'w', encoding='utf-8', newline='\n') as h:
                 json.dump(d, h, indent='\t', ensure_ascii=False)
                 h.write('\n')
-    for where, b, (theme, q, text, bg) in found:
+    for where, b, (theme, q, text, bg) in found + (editing if listing else []):
         if listing:
             t = str(b.get('text', ''))[:40].replace('\n', ' ')
             print(f'{where}: {b.get("maxclass")} {b.get("id")} "{t}": {q:.2f} in {theme} '
                   f'(text {[round(x, 2) for x in text]}, behind {[round(x, 2) for x in bg]})')
-    print(f'{len(found)} texts below contrast {minimum}' + (' fixed' if do_fix else ''))
+    print(f'{len(found)} texts below contrast {minimum}' + (' fixed' if do_fix else '') +
+          (f'; {len(editing)} more only while the patcher is edited, kept for the presentation view' if editing else ''))
     return 1 if found and not do_fix else 0
 
 
