@@ -432,6 +432,10 @@ def main():
     spec.loader.exec_module(hdesign)
     n, left = hdesign.run(out, fix=True)
     print(f'help design: {n} help files laid out, {len(left)} problems left' + ''.join('\n  ' + x for x in left[:20]))
+    spec = importlib.util.spec_from_file_location('live_display', os.path.join(ROOT, 'scripts', 'live_display.py'))
+    live = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(live)
+    print(f'live displays: {len(live.run(out, fix=True))} fixed, {len(live.run(out))} left')
     c = fix_package_patchers(out)
     print(f"module labels on jcom.ui given background and text colour: {c['labels']}; windows moved on "
           f"screen: {c['windows']}; saved window states removed: {c['states']}; jcom.place beside "
