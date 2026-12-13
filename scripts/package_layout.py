@@ -13,7 +13,8 @@ RNBO, Vizzie, ableton-dsp, max-mxj, mira ...; user, 2026-12-13) and the user gui
   - package-info.json: "extends" "", "extensible" 0, and "package_extra": {"forcerestart": 1} for a package with
     extensions (RNBO).
 launch() builds the launch patcher: logo, title, what the package needs, and buttons in two columns that open
-patchers and help files by name (pcontrol, as Vizzie_launch does) or web pages. One look for both packages.
+patchers and help files by name (Jamoma057's jcom.place: like pcontrol's "load", but on the display of the start
+page and not larger than it; user test 9) or web pages. Both packages need Jamoma057 anyway. One look for both packages.
 The ag.granular.suite has an identical copy of this file in scripts/.
 """
 import json
@@ -50,7 +51,7 @@ def launch(title, subtitle, needs, logo, sections):
     box('comment', [text_x, 22.0, WIDTH - text_x - MARGIN, 34.0], text=title, fontsize=24.0)
     box('comment', [text_x, 58.0, WIDTH - text_x - MARGIN, 22.0], text=subtitle, fontsize=13.0)
     box('comment', [MARGIN, 104.0, WIDTH - 2 * MARGIN, 36.0], text=needs, fontsize=12.0, linecount=2)
-    load = box('newobj', [0.0, 0.0, 80.0, 22.0], text='pcontrol', numoutlets=1, outlettype=[''], hidden=1)
+    load = box('newobj', [0.0, 0.0, 80.0, 22.0], text='jcom.place', hidden=1)
     web = box('message', [0.0, 0.0, 200.0, 36.0], text=';\rmax launchbrowser $1', numinlets=2, numoutlets=1,
               outlettype=[''], hidden=1)
     y = [160.0, 160.0]
@@ -133,6 +134,8 @@ def check(pkg):
         buttons = [b for b in boxes if b['maxclass'] == 'textbutton']
         if not buttons:
             bad.append(f'extras/{home}: no buttons')
+        if any(b.get('text') == 'pcontrol' for b in boxes):
+            bad.append(f'extras/{home}: pcontrol opens windows on the main display (jcom.place does not)')
         for b in boxes:
             t = str(b.get('text', ''))
             if b['maxclass'] == 'message' and t.startswith('load ') and t[5:] not in files:
@@ -168,6 +171,11 @@ def self_test():
                                                                           ('Web', 'https://example.org')])]))
         if check(d):
             errors.append(f'new layout: {check(d)}')
+        old = launch('T', 's', 'n', 'logo.png', [('Start', [('Demo', 'demo.maxpat')])])
+        next(b['box'] for b in old['patcher']['boxes'] if b['box'].get('text') == 'jcom.place')['text'] = 'pcontrol'
+        write(d, 'P.maxpat', old)
+        if len(check(d)) != 1:
+            errors.append(f'pcontrol: {check(d)}')
         write(d, 'P.maxpat', launch('T', 's', 'n', 'no.png', [('Start', [('Demo', 'gone.maxpat')])]))
         if len(check(d)) != 2:
             errors.append(f'dead button and picture: {check(d)}')

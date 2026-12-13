@@ -78,7 +78,9 @@ TEXT = {
     'textedit': ('textcolor', 'textcolor_inverse', 'bgcolor', 'bgcolor'),
     'umenu': ('textcolor', 'textcolor_inverse', 'bgfillcolor', 'bgfillcolor'),
     'textbutton': ('textcolor', 'live_control_fg_off', 'bgcolor', 'live_control_bg'),
+    'tab': ('textcolor', 'textcolor_inverse', 'tabcolor', None),
 }
+TAB_FILL = [0.39, 0.39, 0.39, 1.0]     # what Max 9 drew for a tab without a tabcolor (look test L6, 2026-12-13)
 
 
 def usage():
@@ -151,6 +153,8 @@ def colours(patcher, boxes, i, style, th, view='presentation'):
     tattr, tslot, battr, bslot = TEXT[c]
     tc = styled(b, tattr, style)
     own_bg = styled(b, battr, style)
+    if c == 'tab' and own_bg is None:
+        own_bg = TAB_FILL
     pb = (color(patcher.get('editing_bgcolor')) if view == 'patching' else None) or \
         color(patcher.get('locked_bgcolor')) or color(patcher.get('bgcolor'))
     # behind a see-through page (a bpatcher's) lies another patcher of the package: the style's page, if it has one

@@ -390,7 +390,20 @@ def _box(i, cls, rect, **kw):
 
 
 def _line(a, ao, b, bi):
-    return {'patchline': {'source': [a, ao], 'destination': [b, bi]}}
+    """A cord between hidden helper boxes: hidden itself, else Max draws it in the locked view too (test 9)."""
+    return {'patchline': {'source': [a, ao], 'destination': [b, bi], 'hidden': 1}}
+
+
+def _lines(text, width):
+    """Lines of an Arial 11 comment WIDTH wide: 5.6 px per character on average, 10 px of margins. Max draws as many
+    lines as linecount says; with 1 a long text ran on over the buttons beside it (test 9)."""
+    lines, room = 1, 0.0
+    for word in text.split():
+        w = 5.6 * (len(word) + 1)
+        if room + w > width - 10 and room:
+            lines, room = lines + 1, 0.0
+        room += w
+    return lines
 
 
 def helppatcher(info):
@@ -422,12 +435,14 @@ def helppatcher(info):
     boxes.append(_box(bp, 'bpatcher', [20, 110, w, h], name=info['name'] + '.maxpat', args=[info['osc']],
                       numinlets=1, numoutlets=1, outlettype=[''], embed=0, offset=[0.0, 0.0]))
     y = 110 + h + 16
-    comment(f'This help file names the module /{info["osc"]}. The module menu (top left of the module) '
-            'opens its reference page and this help file; "+" opens its panel, if it has one.',
-            [20, y, max(w, 320), 50], 11)
+    texts = [f'This help file names the module /{info["osc"]}. The module menu (top left of the module) '
+             'opens its reference page and this help file; "+" opens its panel, if it has one.']
     if info['related']:
-        comment('Works with: ' + ', '.join(info['related']) + '. ' +
-                ('The demo shows how they are connected.'), [20, y + 56, max(w, 320), 50], 11)
+        texts.append('Works with: ' + ', '.join(info['related']) + '. The demo shows how they are connected.')
+    for text in texts:
+        n_lines = _lines(text, max(w, 320))
+        comment(text, [20, y, max(w, 320), 6 + 13 * n_lines], 11, linecount=n_lines)
+        y += 6 + 13 * n_lines + 8
 
     # right column: buttons
     x0, yb = 40 + w + 20, 110
@@ -483,7 +498,7 @@ def helppatcher(info):
                           numoutlets=1, outlettype=[''], hidden=1))
         lines += [_line(b, 0, f'obj-{m}', 0), _line(f'obj-{m}', 0, f'obj-{pc}', 0)]
         yb += 28
-    height = max(110 + h + 130, yb + 40)
+    height = max(y + 12, yb + 20)
     for b in boxes:
         r = b['box']['patching_rect']
         if r[0] == 'HIDDEN':
@@ -564,6 +579,15 @@ def check(out):
         try:
             with open(h, encoding='utf-8') as f:
                 p = json.load(f)['patcher']
+            hidden = {b['box']['id'] for b in p['boxes'] if b['box'].get('hidden')}
+            seen = [l for l in p['lines'] if not l['patchline'].get('hidden')
+                    and hidden & {l['patchline']['source'][0], l['patchline']['destination'][0]}]
+            if seen:
+                bad.append(f'{h}: {len(seen)} cords of hidden boxes are visible in the locked view')
+            for b in (b['box'] for b in p['boxes']):
+                if b.get('maxclass') == 'comment' and b.get('fontsize') == 11 \
+                        and _lines(b['text'], b['patching_rect'][2]) > b.get('linecount', 1):
+                    bad.append(f'{h}: text cut off: {b["text"][:40]}...')
             if not any(b['box'].get('maxclass') == 'bpatcher' and b['box'].get('name') == patcher + '.maxpat'
                        for b in p.get('boxes', [])):
                 bad.append(f'{h}: no bpatcher of {patcher}.maxpat')

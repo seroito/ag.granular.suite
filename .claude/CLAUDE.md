@@ -85,7 +85,9 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   is not "works in Max".
 - **Install in Max = the built package** (user's decision 2026-12-09): `python3 -I scripts/make_package.py`
   builds `build/package/ag.granular.suite` (gitignored): modules in `patchers/`, demos in `examples/`, start page in `extras/`, help in `help/`,
-  `package-info.json`; with `--samples DIR` the demo's samples in `media/samples`. A plain copy of this repository in Packages does not work: Max does not search a
+  `package-info.json`; with `--samples DIR` the demo's samples in `media/samples`. With `--videos DIR` the author's videos in `media/videos`, opened by the former vimeo/audibledata links
+  (`scripts/local_videos.py`). `scripts/local_objects.py`: a stand-in for the author's unpublished `ag.map`, `@type array` -> `decimalArray`.
+  Every build for the user needs both options. A plain copy of this repository in Packages does not work: Max does not search a
   package's own top-level folders, so the demo's bpatchers fail ("error loading patcher jmod.ag.granular.*",
   user test 2). Only one copy of the suite in Packages.
 - Tools for patchers: `scripts/legacy-inventory/patch_tools.py` in the TapTools-Max repo (`objects`,

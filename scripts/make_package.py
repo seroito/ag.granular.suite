@@ -20,7 +20,7 @@ the search path, and the demo's bpatchers print "bpatcher: error loading patcher
 this script only copies (user's decision: a package script). In the copies, module labels on jcom.ui get
 the background behind them and, if they have none, Jamoma's black text (`color_labels`; Max 9 themes draw
 unset labels light on light, and black alone would not read on the dark editing background).
-Windows that would open above or left of the screen get top 100 / left 0, and thispatcher objects lose
+Windows that would open partly off the screen are moved onto it (top >= 100, left >= 60), and thispatcher objects lose
 their saved Mac window state (`fix_windows`). Every thispatcher that gets "front" gets a hidden jcom.place (Jamoma057) left of it,
 so the window opens on the display of its parent window (`place_windows`).
 
@@ -149,7 +149,12 @@ def color_labels(patcher):
     return n
 
 
-TOP, LEFT = 100.0, 0.0
+TOP, LEFT, RIGHT, BOTTOM = 100.0, 60.0, 1870.0, 1000.0
+
+
+def _placed(r):
+    """The window rectangle r, moved onto a 1920 x 1080 display with room for Max's tool bars and frame."""
+    return [max(min(r[0], RIGHT - r[2]), LEFT), max(min(r[1], BOTTOM - r[3]), TOP), r[2], r[3]]
 
 
 def _saved_window_state(box):
@@ -162,12 +167,13 @@ def _saved_window_state(box):
 def fix_windows(patcher, window=True):
     """Same rule as JamomaCore-0.5.7 port-tools/check_windows.py: a window saved on a Mac at top 44 has
     its title bar above the screen on Windows and cannot be moved (user test 6, 2026-12-11: the +
-    subpatcher in /control and /modulate). Windows get top >= 100, left >= 0; thispatcher objects lose
+    subpatcher in /control and /modulate). Windows get top >= 100, left >= 60 (at left 0 Max's
+    tool bar lay on the display to the left, test 9) and end on the display; thispatcher objects lose
     their saved window state. Returns (windows moved, saved states removed)."""
     moved = states = 0
     r = patcher.get('rect')
-    if window and isinstance(r, list) and len(r) == 4 and (r[1] < TOP or r[0] < LEFT):
-        patcher['rect'] = [max(r[0], LEFT), max(r[1], TOP), r[2], r[3]]
+    if window and isinstance(r, list) and len(r) == 4 and _placed(r) != r:
+        patcher['rect'] = _placed(r)
         moved += 1
     for b in patcher.get('boxes', []):
         b = b.get('box', {})
@@ -399,6 +405,14 @@ def main():
         print(f'warning: {problem}')
 
     make_launcher(out, docs)
+    # the author's unpublished ag.map and the deprecated type name: scripts/local_objects.py
+    spec = importlib.util.spec_from_file_location('local_objects', os.path.join(ROOT, 'scripts', 'local_objects.py'))
+    objects = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(objects)
+    objects.write_map(out)
+    print(f'patchers/{objects.MAP} added; @type array -> decimalArray: {objects.fix_array(out)}')
+    for problem in objects.check(out):
+        print(f'warning: {problem}')
     if videos:
         spec = importlib.util.spec_from_file_location('local_videos', os.path.join(ROOT, 'scripts', 'local_videos.py'))
         local = importlib.util.module_from_spec(spec)

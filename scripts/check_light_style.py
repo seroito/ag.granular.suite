@@ -25,6 +25,8 @@ What --fix writes, in package copies only:
     An object box's own "textcolor" does not win over syntax colouring (calibration, 2026-12-13).
   - panel and textbutton draw with Live colours (live_control_*), which a style cannot set: a panel without a fill
     and a textbutton without a bgcolor get light grey, black text and orange when on, explicitly.
+  - a tab object without a tabcolor gets light grey tabs, the chosen one darker, black text, explicitly as in
+    Cycling '74's help files: with the style alone Max drew them dark grey (0.39) under black text (look test L6).
   - a patcher with a dark page of its own gets light patch cords (patcher attribute patchlinecolor).
 Colours set on an object keep priority, so the authors' own colours stay.
 
@@ -54,6 +56,7 @@ SECTIONS = {
     'textedit': {'bgcolor': PAPER, 'textcolor_inverse': BLACK, 'elementcolor': BORDER},
 }
 TEXTBUTTON = {'bgcolor': [0.83, 0.83, 0.83, 1.0], 'textcolor': BLACK, 'bgoncolor': ORANGE, 'textoncolor': BLACK}
+TAB = {'tabcolor': [0.83, 0.83, 0.83, 1.0], 'htabcolor': [0.68, 0.68, 0.68, 1.0], 'textcolor': BLACK, 'htextcolor': BLACK}
 
 # text in object boxes: name, arguments, @attributes and their values; all at least 4.5:1 on GREY
 SYNTAX = {'syntax_objectcolor': BLACK, 'syntax_objargcolor': DARK, 'syntax_attributecolor': [0.0, 0.2, 0.55, 1.0],
@@ -97,6 +100,8 @@ def walk(patcher, where, found, name):
         b = b.get('box', {})
         if b.get('maxclass') == 'textbutton' and 'bgcolor' not in b:
             found.append(('textbutton', f'{where} {b.get("id")}', b))
+        if b.get('maxclass') == 'tab' and 'tabcolor' not in b:
+            found.append(('tab', f'{where} {b.get("id")}', b))
         if b.get('maxclass') == 'panel' and not any(k in b for k in PANEL_FILL):
             found.append(('panel', f'{where} {b.get("id")}', b))
         if isinstance(b.get('patcher'), dict):
@@ -104,7 +109,7 @@ def walk(patcher, where, found, name):
 
 
 MISSING = {'patcher': 'no style', 'embed': 'style not embedded', 'page': 'page or object text in theme colours',
-           'textbutton': 'textbutton without colours', 'panel': 'panel without a fill'}
+           'textbutton': 'textbutton without colours', 'panel': 'panel without a fill', 'tab': 'tab without colours'}
 
 
 def apply(found, name):
@@ -119,7 +124,7 @@ def apply(found, name):
         elif kind == 'panel':
             obj['bgcolor'] = list(GREY)
         else:
-            for k, v in TEXTBUTTON.items():
+            for k, v in (TAB if kind == 'tab' else TEXTBUTTON).items():
                 obj.setdefault(k, list(v))
 
 
@@ -172,7 +177,7 @@ def run(pkg, name=None, do_fix=False):
 
 def summary(c):
     return (f"{c['patcher']} patchers without a style, {c['embed']} with the style missing or old, {c['page']} with "
-            f"page or object text in theme colours, {c['panel']} panels and {c['textbutton']} textbuttons without "
+            f"page or object text in theme colours, {c['panel']} panels, {c['tab']} tabs and {c['textbutton']} textbuttons without "
             f"colours, in {c['files']} files")
 
 
@@ -189,12 +194,13 @@ def self_test():
         {'box': {'id': 'c', 'maxclass': 'panel', 'bgcolor': [0.2, 0.2, 0.2, 1.0]}},
         {'box': {'id': 'd', 'maxclass': 'newobj', 'text': 'p x', 'patcher': {'bgcolor': [1.0, 1.0, 1.0, 1.0],
                                                                              'boxes': []}}},
+        {'box': {'id': 'f', 'maxclass': 'tab', 'htabcolor': [0.9, 0.9, 0.9, 1.0]}},
         {'box': {'id': 'e', 'maxclass': 'bpatcher', 'patcher': {'bgcolor': [1.0, 1.0, 1.0, 0.0], 'boxes': []}}}]}
     errors = []
     found = []
     walk(p, 't', found, 'S')
     kinds = sorted(k for k, _, _ in found)
-    if kinds != ['embed', 'page', 'page', 'page', 'panel', 'patcher', 'patcher', 'textbutton']:
+    if kinds != ['embed', 'page', 'page', 'page', 'panel', 'patcher', 'patcher', 'tab', 'textbutton']:
         errors.append(f'old state: {kinds}')
     apply(found, 'S')
     found = []
@@ -202,9 +208,10 @@ def self_test():
     if found:
         errors.append(f'left after the fix: {[(k, w) for k, w, _ in found]}')
     b = [x['box'] for x in p['boxes']]
-    if b[2]['bgcolor'][0] != 0.2 or b[3]['patcher']['bgcolor'][0] != 1.0 or b[4]['patcher']['bgcolor'][3] != 0.0:
+    if b[2]['bgcolor'][0] != 0.2 or b[3]['patcher']['bgcolor'][0] != 1.0 or b[5]['patcher']['bgcolor'][3] != 0.0 \
+            or b[4]['htabcolor'][0] != 0.9:
         errors.append("an author's own colour was changed")
-    if b[3]['patcher']['editing_bgcolor'][0] != 1.0 or b[4]['patcher']['editing_bgcolor'] != PAGE:
+    if b[3]['patcher']['editing_bgcolor'][0] != 1.0 or b[5]['patcher']['editing_bgcolor'] != PAGE:
         errors.append('page colour of the unlocked view')
     if page({'bgcolor': [0.36, 0.36, 0.36, 1.0]}).get('patchlinecolor', [0])[0] < 0.7 or 'patchlinecolor' in page({}):
         errors.append('cords on a dark page')       # the suite's demo (2026-12-13)
