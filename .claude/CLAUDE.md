@@ -91,6 +91,9 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   Every build for the user needs both options. A plain copy of this repository in Packages does not work: Max does not search a
   package's own top-level folders, so the demo's bpatchers fail ("error loading patcher jmod.ag.granular.*",
   user test 2). Only one copy of the suite in Packages.
+- `scripts/patcher_text.py show FILE | diff FILE FILE`: a patcher as text, or what differs between two (2026-12-14).
+- FTM expressions (`ftm.mess`, `_(...)`): look the syntax up in the installed FTM package (read only: `help/ftm.mess.maxhelp`,
+  `examples/ftm/FTMTutorial-Dobrian/f02-FTMmessagebox.html`; spaces around every operator) before writing one.
 - Tools for patchers: `scripts/legacy-inventory/patch_tools.py` in the TapTools-Max repo (`objects`,
   `wiring FILE --name NAME`); here `scripts/jcom_inventory.py` and `scripts/jamoma_closure.py`.
 - **Private data:** never commit local paths, machine or user names (placeholders `<DATA>`,
