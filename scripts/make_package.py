@@ -171,9 +171,12 @@ def fix_windows(patcher, window=True):
     tool bar lay on the display to the left, test 9) and end on the display; thispatcher objects lose
     their saved window state. Returns (windows moved, saved states removed)."""
     moved = states = 0
-    r = patcher.get('rect')
-    if window and isinstance(r, list) and len(r) == 4 and _placed(r) != r:
+    d = patcher.get('defrect')      # Max 5's default rectangle wins over rect in Max 9 (test 10)
+    r = d if isinstance(d, list) and len(d) == 4 and d[2] > 0 and d[3] > 0 else patcher.get('rect')
+    if window and isinstance(r, list) and len(r) == 4 and (_placed(r) != r or patcher.get('rect') != r):
         patcher['rect'] = _placed(r)
+        if 'defrect' in patcher:
+            patcher['defrect'] = _placed(r)
         moved += 1
     for b in patcher.get('boxes', []):
         b = b.get('box', {})

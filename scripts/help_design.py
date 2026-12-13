@@ -405,6 +405,8 @@ def window(patcher, fx, fy):
     if w > MAX_W or h > MAX_H:
         patcher['enablehscroll'] = patcher['enablevscroll'] = 1
     patcher['rect'] = [r[0], r[1], round(min(w, MAX_W)), round(min(h, MAX_H))]
+    if 'defrect' in patcher:        # Max 5's "default" rectangle wins in Max 9 (test 10: the windows stayed small)
+        patcher['defrect'] = list(patcher['rect'])
 
 
 def header(patcher):
@@ -482,6 +484,9 @@ def problems(patcher, where, only=None):
     for v in only or views(patcher):
         bad += [f'{where}: {a} and {b} overlap' for a, b in overlaps(patcher, v)]
     r = patcher.get('rect')
+    d = patcher.get('defrect')
+    if r and not only and d and [round(v) for v in d[2:]] != [round(v) for v in r[2:]]:
+        bad.append(f'{where}: Max opens the window with defrect {d[2]:g} x {d[3]:g}, not {r[2]:g} x {r[3]:g}')
     if r and not only and (r[2] > MAX_W or r[3] > MAX_H):
         bad.append(f'{where}: window {r[2]:g} x {r[3]:g}')
     return bad
@@ -553,7 +558,7 @@ def self_test():
         return {'box': dict({'id': i, 'maxclass': cls, 'patching_rect': rect, 'numinlets': 1, 'numoutlets': 1}, **kw)}
     sub = {'rect': [0, 0, 100, 100], 'boxes': [box('i1', 'inlet', [12.0, 5.0, 15.0, 15.0]),
                                                box('i0', 'inlet', [10.0, 8.0, 15.0, 15.0])], 'lines': []}
-    p = {'rect': [0, 0, 300, 200], 'default_fontname': 'Verdana', 'default_fontsize': 10.0, 'boxes': [
+    p = {'rect': [0, 0, 300, 200], 'defrect': [0, 0, 250, 150], 'default_fontname': 'Verdana', 'default_fontsize': 10.0, 'boxes': [
         box('title', 'comment', [10.0, 5.0, 200.0, 30.0], text='Title', fontsize=18.0),
         box('a', 'message', [10.0, 40.0, 60.0, 17.0], text='a message'),
         box('b', 'message', [10.0, 56.0, 60.0, 17.0], text='b message'),
