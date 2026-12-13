@@ -24,7 +24,8 @@ themes   Extracts the colours this tool needs from Max 9's resources/interfaces/
          Live) into OUT.json, so the survey runs without a Max installation (CI). Without --themes the survey
          uses the built-in table (default, light, follow-live of 2026-12-11).
 render   Draws one patcher (--sub "p panel" steps into subpatchers, repeatable) as this model predicts Max 9
-         draws it, with the real fonts if --fonts names a folder with verdana.ttf/arial.ttf (e.g. Windows\\Fonts):
+         draws it, with the real fonts: --fonts DIR, else MAX_FONTS_DIR, else a Windows or macOS font folder it finds
+         (without any: a warning, and texts may look cut off):
          text in a red frame is below --min contrast, text in an orange frame overlaps another box. Put it next
          to a screenshot of the same window in Max to see whether the model holds. Needs Pillow.
 calibrate Writes a Max patcher that shows each case the model below cannot settle from files alone; a
@@ -585,6 +586,21 @@ FONT_FILES = {'verdana': 'verdana.ttf', 'verdana bold': 'verdanab.ttf', 'arial':
               'arial bold': 'arialbd.ttf', 'tahoma': 'tahoma.ttf'}
 
 
+# Where the real fonts may be when --fonts is not given: MAX_FONTS_DIR, Windows, a mounted Windows drive, macOS
+FONT_DIRS = ('C:/Windows/Fonts', '/media/*/*/Windows/Fonts', '/mnt/*/Windows/Fonts', '/run/media/*/*/Windows/Fonts',
+             '/usr/share/fonts/truetype/msttcorefonts', '/System/Library/Fonts/Supplemental')
+
+
+def real_fonts(places=None):
+    """The first folder with the real Arial, or None: then the drawing uses a substitute whose letters are wider, and
+    texts look cut off although they are not (2026-12-13)."""
+    for p in places if places is not None else [os.environ.get('MAX_FONTS_DIR', '')] + list(FONT_DIRS):
+        for d in sorted(glob.glob(p)) if p else []:
+            if {'arial.ttf', 'arialbd.ttf'} <= {x.lower() for x in os.listdir(d)}:
+                return d
+    return None
+
+
 def find_patcher(patcher, subs):
     for want in subs:
         nxt = None
@@ -627,6 +643,10 @@ def render_main(args):
             rest.append(a)
     if len(rest) != 2 or view not in ('patching', 'locked', 'presentation') or not os.path.isfile(rest[0]):
         return usage()
+    fonts = fonts or real_fonts()
+    if not fonts:
+        sys.stderr.write('WARNING: no real Arial found (--fonts DIR or MAX_FONTS_DIR): drawn with a substitute, texts may '
+                         'look cut off although they are not\n')
     th = load_themes(themes_file, [theme])[theme]
     with open(rest[0], encoding='utf-8') as f:
         top = json.load(f)['patcher']
@@ -651,6 +671,7 @@ def render_main(args):
     img = Image.new('RGB', (W * scale, H * scale), tuple(int(c * 255) for c in patcher_bg(patcher, bgv, th, style)[0]))
     d = ImageDraw.Draw(img)
     fcache = {}
+    files = {x.lower(): os.path.join(fonts, x) for x in os.listdir(fonts)} if fonts else {}
 
     def font(box):
         name = str(box.get('fontname', patcher.get('default_fontname', 'Arial'))).lower()
@@ -660,8 +681,8 @@ def render_main(args):
         px = int(round(font_px(box, patcher) * scale))
         if (key, px) not in fcache:
             try:
-                fcache[(key, px)] = ImageFont.truetype(os.path.join(fonts, FONT_FILES[key]), px) if fonts else None
-            except OSError:
+                fcache[(key, px)] = ImageFont.truetype(files[FONT_FILES[key]], px) if fonts else None
+            except (OSError, KeyError):
                 fcache[(key, px)] = None
             fcache[(key, px)] = fcache[(key, px)] or ImageFont.load_default(px)
         return fcache[(key, px)]
@@ -895,6 +916,12 @@ def self_test():
     def expect(name, cond):
         if not cond:
             errors.append(name)
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        expect('no real font in an empty folder', real_fonts([t, t + '/none']) is None)
+        for x in ('Arial.ttf', 'arialbd.ttf'):
+            open(os.path.join(t, x), 'w').close()
+        expect('the folder with the real fonts', real_fonts(['', t + '/none', t]) == t)
 
     def pairs(box, patcher=None, theme='follow-live'):
         patcher = patcher or {}

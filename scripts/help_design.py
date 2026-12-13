@@ -22,6 +22,7 @@ The ag.granular.suite has identical copies of this file and of patcher_design.py
 import copy
 import importlib.util
 import json
+import math
 import os
 import sys
 
@@ -39,6 +40,7 @@ PANEL = [0.91, 0.91, 0.91, 1.0]
 WRAPS = ('comment', 'message', 'newobj')
 FIELDS = ('number', 'flonum', 'number~', 'umenu', 'textedit', 'attrui')
 FONTED = WRAPS + FIELDS + ('textbutton', 'tab')
+UNIT = (150.0, 35.0)         # jcom.ui
 UNDER = ('panel', 'jcom.ui', 'fpic', 'ubutton')
 LINE = {13.0: 15.0, 16.0: 18.0, 24.0: 27.0}
 ONE = {'comment': {13.0: 21.0, 16.0: 24.0, 24.0: 33.0}}         # heights of one line in Cycling '74's help files
@@ -191,6 +193,9 @@ class Names(list):
         """GAP; between two comments the authors' own distance (a paragraph stays one), 2 to 10 pixels."""
         if self.boxes[a]['maxclass'] == self.boxes[b]['maxclass'] == 'comment' and self.axis:
             return min(max(self.old[b][1] - self.old[a][1] - self.old[a][3], 2.0), 10.0)
+        if self.boxes[a]['maxclass'] == self.boxes[b]['maxclass'] in ('jcom.ui', 'jcom.paramui'):
+            k = self.axis           # module frames and their rows stand side by side without a gap
+            return min(max(self.old[b][k] - self.old[a][k] - self.old[a][k + 2], -2.0), GAP)
         return GAP
 
 
@@ -372,6 +377,41 @@ def lighten(patcher):
                 b[k] = list(PANEL)
 
 
+def drawn(rect):
+    """The frame jcom.ui really draws: whole units of 150 x 35 pixels, rounded (jcom.ui.cpp, ui_oksize)."""
+    return [rect[0], rect[1]] + [max(int(v / u + 0.5), 1) * u for v, u in ((rect[2], UNIT[0]), (rect[3], UNIT[1]))]
+
+
+def on_frame(patcher, key, ui):
+    """The visible boxes whose middle lies on a jcom.ui."""
+    r = ui.get(key) or ui['patching_rect']
+    for b in (b['box'] for b in patcher.get('boxes', [])):
+        q = b.get(key)
+        if q and b['maxclass'] in FONTED and not b.get('hidden') and (key == 'patching_rect' or b.get('presentation')) \
+                and r[0] <= q[0] + q[2] / 2 <= r[0] + r[2] and r[1] <= q[1] + q[3] / 2 <= r[1] + r[3]:
+            yield b
+
+
+def frames(patcher, view):
+    """jcom.ui gets the size it draws anyway, around its contents; a box for text at run time ends at the frame."""
+    key = 'patching_rect' if view == 'patching' else 'presentation_rect'
+    ends = [0.0, 0.0]
+    for b in (b['box'] for b in patcher.get('boxes', [])):
+        if b['maxclass'] != 'jcom.ui' or not b.get(key):
+            continue
+        r = b[key]
+        on = list(on_frame(patcher, key, b))
+        edge = r[0] + drawn(r)[2]
+        for c in on:
+            q = c[key]
+            if c['maxclass'] == 'message' and not text_of(c).strip() and q[0] + q[2] > edge - 4 and edge - 4 - q[0] >= 100:
+                q[2] = round(edge - 4 - q[0], 1)
+        need = [max([c[key][a] + c[key][a + 2] for c in on] + [0.0]) - r[a] for a in (0, 1)]
+        b[key] = r[:2] + [max(drawn(r)[a + 2], math.ceil(need[a] / UNIT[a]) * UNIT[a]) for a in (0, 1)]
+        ends = [max(ends[a], b[key][a] + b[key][a + 2]) for a in (0, 1)]
+    return ends
+
+
 def views(patcher):
     v = ['patching']
     if patcher.get('openinpresentation'):
@@ -384,6 +424,9 @@ def design(patcher, hosts=None, only=None):
     main = None
     for v in only or views(patcher):
         main = layout(patcher, v, hosts)
+        right, bottom = frames(patcher, v)
+        if hasattr(main[0], 'right'):
+            main[0].right, main[1].bottom = max(main[0].right, right), max(main[1].bottom, bottom)
     fonts(patcher)
     lighten(patcher)
     for b in (b['box'] for b in patcher.get('boxes', [])):
@@ -483,6 +526,11 @@ def problems(patcher, where, only=None):
             bad += problems(b['patcher'], f'{where} > {text_of(b)[:30]}')
     for v in only or views(patcher):
         bad += [f'{where}: {a} and {b} overlap' for a, b in overlaps(patcher, v)]
+        key = 'patching_rect' if v == 'patching' else 'presentation_rect'
+        for u in (b['box'] for b in patcher.get('boxes', []) if b['box']['maxclass'] == 'jcom.ui' and b['box'].get(key)):
+            f = drawn(u[key])
+            bad += [f'{where}: {c["id"]} hangs over the frame of jcom.ui {u["id"]}' for c in on_frame(patcher, key, u)
+                    if c[key][0] + c[key][2] > f[0] + f[2] or c[key][1] + c[key][3] > f[1] + f[3]]
     r = patcher.get('rect')
     d = patcher.get('defrect')
     if r and not only and d and [round(v) for v in d[2:]] != [round(v) for v in r[2:]]:
@@ -592,6 +640,14 @@ def self_test():
                                                       fontsize=13.0)]}
     if problems(cut, 't') != ['t x: text cut off']:
         errors.append(f'a cut-off text is not seen: {problems(cut, "t")}')
+    ui = {'default_fontname': 'Arial', 'boxes': [
+        box('ui', 'jcom.ui', [0.0, 0.0, 339.0, 103.0]), box('m', 'message', [120.0, 60.0, 210.0, 23.0], text='', fontsize=13.0),
+        box('n', 'comment', [10.0, 80.0, 60.0, 30.0], text='name', fontsize=13.0)]}
+    if [x.split()[1] for x in problems(ui, 't')] != ['m', 'n']:     # test 10: wider than the frame jcom.ui draws
+        errors.append(f'boxes over the frame of jcom.ui: {problems(ui, "t")}')
+    frames(ui, 'patching')
+    if problems(ui, 't') or ui['boxes'][0]['box']['patching_rect'][2:] != [300.0, 140.0]:
+        errors.append(f'jcom.ui after the fix: {problems(ui, "t")} {ui["boxes"]}')
     swapped = copy.deepcopy(once)
     i = swapped['boxes'][5]['box']['patcher']['boxes']
     i[0]['box']['patching_rect'][0] = 0.0       # counter-test: the first inlet would become the second
