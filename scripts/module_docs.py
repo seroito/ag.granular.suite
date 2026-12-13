@@ -229,6 +229,32 @@ def module_info(folder, std):
 
 
 # ---------------------------------------------------------------- reference page
+# Entries the author left without a description (reference page audit, 2026-12-13); (pattern, text). The last three are the
+# author's own words, which stand in the box without the word @description; the others are read from the patchers
+# (control.unit, p set_gr.params_and_wrap) and the tutorials 2b and 2c.
+TEXTS = [(re.compile(p), t) for p, t in (
+    (r'.*/external/add', 'Added to the generated value of this parameter, e.g. from another module or a controller '
+                         '(0 = no change)'),
+    (r'.*/external/multi', 'The generated value of this parameter is multiplied by it, e.g. from another module or a '
+                           'controller (1 = no change)'),
+    (r'stereo-out/channelDistance', 'Distance between the two output channels a grain is panned between (1 = neighbours)'),
+    (r'stereo-out/wrap/on', 'When on (1), channel numbers above stereo-out/wrap/channels start again at the first channel, '
+                            'e.g. for a circle of loudspeakers; 0 is then the last channel instead of off'),
+    (r'stereo-out/wrap/channels', 'Number of output channels stereo-out/wrap/on works with'),
+    (r'trigger/play/speed', 'Playback speed of the trigger sequence (1: original speed, 2: double speed, 0.5: half speed)'),
+    (r'trigger/external/trigger', 'This message can be used to map an external trigger source to the algorithm by means of '
+                                  'Jamoma mappers or jcom.send'),
+    (r'sequence/save', 'Save the recorded sequence to a text file. Opens a dialog'),
+    (r'sequence/savedPath', 'Returns the full path of the file to which a sequence has just been saved'))]
+
+
+def _text(e):
+    own = _fix(e.get('description', ''))
+    if own and own.lower() != e['name'].lower():
+        return own
+    return next((t for p, t in TEXTS if p.fullmatch(e['name'])), e['name'])
+
+
 def _sentence(s):
     s = ' '.join(s.split())
     m = re.match(r'(.+?[.!?])(\s|$)', s)
@@ -350,7 +376,7 @@ def refpage(info):
                 x += ['\t\t\t<arglist>',
                       f"\t\t\t\t<arg name='value' optional='0' type='{ARGTYPE.get(t, 'list')}' />",
                       '\t\t\t</arglist>']
-            d = _fix(e.get('description', '')) or e['name']
+            d = _text(e)
             x += [f'\t\t\t<digest>{escape(_fix(_sentence(d)))}</digest>',
                   f'\t\t\t<description>{escape(d.rstrip(".") + ".")} {label}: {escape(_details(e))}.'
                   f'{" (Not on the module&apos;s 2014 HTML page.)" if e.get("newer") else ""}</description>',
@@ -359,7 +385,7 @@ def refpage(info):
     if info['Return']:
         x.append("\t<misc name='Returns'>")
         for e in info['Return']:
-            d = _fix(e.get('description', '')) or e['name']
+            d = _text(e)
             x += [f"\t\t<entry name='/{escape(e['name'], q)}'>",
                   f'\t\t\t<description>{escape(d.rstrip(".") + ".")} Out of the left outlet as /{escape(e["name"])} '
                   f'value; {escape(_details(e))}.'
@@ -572,6 +598,12 @@ def check(out):
                 bad.append(f'{r}: root is not <c74object name="{patcher}">')
             if not dom.getElementsByTagName('method'):
                 bad.append(f'{r}: no parameters or messages')
+            for m in dom.getElementsByTagName('method') + [e for e in dom.getElementsByTagName('entry')
+                                                           if e.getAttribute('name').startswith('/')]:
+                n = m.getAttribute('name').strip('/')
+                d = m.getElementsByTagName('description')[0].firstChild.data
+                if d.lower().startswith(n.lower() + '.'):
+                    bad.append(f'{r}: {n} has no text of its own')
             if not dom.getElementsByTagName('inlet'):
                 bad.append(f'{r}: no inlets (Max reference pages list them; user test 7)')
         except (OSError, Exception) as e:  # noqa: BLE001 - any parse error is a finding
