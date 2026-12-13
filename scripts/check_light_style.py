@@ -37,7 +37,8 @@ import json
 import os
 import sys
 
-GREY, PAPER, BORDER = [0.87, 0.87, 0.87, 1.0], [0.97, 0.97, 0.97, 1.0], [0.39, 0.39, 0.39, 1.0]
+# boxes 0.80 on a 0.95 page: 0.87 was "so light there is nearly no contrast to the background" (user, T8-02/03)
+GREY, PAPER, BORDER = [0.80, 0.80, 0.80, 1.0], [0.97, 0.97, 0.97, 1.0], [0.39, 0.39, 0.39, 1.0]
 PAGE = [0.95, 0.95, 0.95, 1.0]
 BLACK, DARK, ORANGE = [0.0, 0.0, 0.0, 1.0], [0.2, 0.2, 0.2, 1.0], [1.0, 0.5, 0.0, 1.0]
 _NUMBER = {'bgcolor': GREY, 'textcolor_inverse': BLACK, 'accentcolor': BORDER, 'selectioncolor': ORANGE}
@@ -50,17 +51,18 @@ SECTIONS = {
                 'selectioncolor': ORANGE, 'stripecolor': [0.8, 0.8, 0.8, 1.0],
                 'patchlinecolor': [0.4, 0.4, 0.4, 1.0]},
     'number': _NUMBER, 'flonum': dict(_NUMBER),
-    'toggle': {'bgcolor': GREY, 'color': DARK, 'elementcolor': [0.75, 0.75, 0.75, 1.0]},
+    'toggle': {'bgcolor': GREY, 'color': DARK, 'elementcolor': [0.65, 0.65, 0.65, 1.0]},
     'button': {'bgcolor': GREY, 'color': ORANGE, 'elementcolor': BORDER},
     'umenu': {'bgfillcolor': _FILL, 'textcolor_inverse': BLACK, 'color': BORDER, 'elementcolor': BORDER},
     'textedit': {'bgcolor': PAPER, 'textcolor_inverse': BLACK, 'elementcolor': BORDER},
 }
-TEXTBUTTON = {'bgcolor': [0.83, 0.83, 0.83, 1.0], 'textcolor': BLACK, 'bgoncolor': ORANGE, 'textoncolor': BLACK}
-TAB = {'tabcolor': [0.83, 0.83, 0.83, 1.0], 'htabcolor': [0.68, 0.68, 0.68, 1.0], 'textcolor': BLACK, 'htextcolor': BLACK}
+TEXTBUTTON = {'bgcolor': [0.78, 0.78, 0.78, 1.0], 'textcolor': BLACK, 'bgoncolor': ORANGE, 'textoncolor': BLACK}
+TAB = {'tabcolor': [0.78, 0.78, 0.78, 1.0], 'htabcolor': [0.64, 0.64, 0.64, 1.0], 'textcolor': BLACK, 'htextcolor': BLACK}
 
 # text in object boxes: name, arguments, @attributes and their values; all at least 4.5:1 on GREY
 SYNTAX = {'syntax_objectcolor': BLACK, 'syntax_objargcolor': DARK, 'syntax_attributecolor': [0.0, 0.2, 0.55, 1.0],
           'syntax_attrargcolor': [0.45, 0.1, 0.1, 1.0]}
+PANEL = [0.91, 0.91, 0.91, 1.0]
 PANEL_FILL = ('bgcolor', 'bgfillcolor', 'bgfillcolor_color', 'bgfillcolor_color1', 'grad1')
 
 
@@ -122,7 +124,7 @@ def apply(found, name):
         elif kind == 'page':
             obj.update(page(obj))
         elif kind == 'panel':
-            obj['bgcolor'] = list(GREY)
+            obj['bgcolor'] = list(PANEL)     # lighter than the boxes that lie on it
         else:
             for k, v in (TAB if kind == 'tab' else TEXTBUTTON).items():
                 obj.setdefault(k, list(v))

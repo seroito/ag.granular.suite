@@ -423,6 +423,12 @@ def main():
             print(f'warning: video missing in {videos}: {m}')
         for problem in local.check(out):
             print(f'warning: {problem}')
+    # help files after the design guideline: scripts/help_design.py, the same file as in JamomaCore-0.5.7 port-tools
+    spec = importlib.util.spec_from_file_location('help_design', os.path.join(ROOT, 'scripts', 'help_design.py'))
+    hdesign = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hdesign)
+    n, left = hdesign.run(out, fix=True)
+    print(f'help design: {n} help files laid out, {len(left)} problems left' + ''.join('\n  ' + x for x in left[:20]))
     c = fix_package_patchers(out)
     print(f"module labels on jcom.ui given background and text colour: {c['labels']}; windows moved on "
           f"screen: {c['windows']}; saved window states removed: {c['states']}; jcom.place beside "

@@ -395,11 +395,11 @@ def _line(a, ao, b, bi):
 
 
 def _lines(text, width):
-    """Lines of an Arial 11 comment WIDTH wide: 5.6 px per character on average, 10 px of margins. Max draws as many
+    """Lines of an Arial 13 comment WIDTH wide: 6.6 px per character on average, 10 px of margins. Max draws as many
     lines as linecount says; with 1 a long text ran on over the buttons beside it (test 9)."""
     lines, room = 1, 0.0
     for word in text.split():
-        w = 5.6 * (len(word) + 1)
+        w = 6.6 * (len(word) + 1)
         if room + w > width - 10 and room:
             lines, room = lines + 1, 0.0
         room += w
@@ -408,7 +408,7 @@ def _lines(text, width):
 
 def helppatcher(info):
     w, h = info['size']
-    width = max(760, 40 + w + 360)
+    width = max(760, 40 + max(w, 320) + 360)
     boxes, lines, n = [], [], [0]
     hy = [0]
 
@@ -428,38 +428,38 @@ def helppatcher(info):
         return f'obj-{i}'
 
     comment(info['name'], [20, 12, width - 40, 33], 24)
-    comment(_fix(info['description']) or info['name'], [20, 48, width - 40, 21], 14)
+    comment(_fix(info['description']) or info['name'], [20, 48, width - 40, 24], 16)
     comment('A Jamoma 0.5.7 module of the ag.granular.suite by Adrian Gierakowski (2014). Needs the Jamoma057 '
-            'package; the granular modules also need FTM.', [20, 72, width - 40, 34], 11, linecount=2)
+            'package; the granular modules also need FTM.', [20, 76, width - 40, 36], 13, linecount=2)
     bp = nid()
-    boxes.append(_box(bp, 'bpatcher', [20, 110, w, h], name=info['name'] + '.maxpat', args=[info['osc']],
+    boxes.append(_box(bp, 'bpatcher', [20, 122, w, h], name=info['name'] + '.maxpat', args=[info['osc']],
                       numinlets=1, numoutlets=1, outlettype=[''], embed=0, offset=[0.0, 0.0]))
-    y = 110 + h + 16
+    y = 122 + h + 16
     texts = [f'This help file names the module /{info["osc"]}. The module menu (top left of the module) '
              'opens its reference page and this help file; "+" opens its panel, if it has one.']
     if info['related']:
         texts.append('Works with: ' + ', '.join(info['related']) + '. The demo shows how they are connected.')
     for text in texts:
         n_lines = _lines(text, max(w, 320))
-        comment(text, [20, y, max(w, 320), 6 + 13 * n_lines], 11, linecount=n_lines)
-        y += 6 + 13 * n_lines + 8
+        comment(text, [20, y, max(w, 320), 6 + 15 * n_lines], 13, linecount=n_lines)
+        y += 6 + 15 * n_lines + 8
 
     # right column: buttons
-    x0, yb = 40 + w + 20, 110
+    x0, yb = 40 + max(w, 320) + 20, 122
     launch = nid()
     boxes.append(_box(launch, 'message', hidden_rect(), text=';\rmax launchbrowser $1',
                       numinlets=2, numoutlets=1, outlettype=[''], hidden=1))
 
     def button(label, rect):
         i = nid()
-        boxes.append(_box(i, 'textbutton', rect, text=label, numinlets=1, numoutlets=3,
+        boxes.append(_box(i, 'textbutton', rect, text=label, fontsize=13, numinlets=1, numoutlets=3,
                           outlettype=['', '', 'int'], parameter_enable=0))
         return f'obj-{i}'
 
-    comment('Documentation', [x0, yb, 300, 20], 13)
-    yb += 24
+    comment('Documentation', [x0, yb, 300, 24], 16)
+    yb += 29
     if info['html']:
-        b = button('Module page (HTML)', [x0, yb, 300, 22])
+        b = button('Module page (HTML)', [x0, yb, 300, 23])
         m = nid()
         boxes.append(_box(m, 'message', hidden_rect(), text=info['name'] + '.html',
                           numinlets=2, numoutlets=1, outlettype=[''], hidden=1))
@@ -475,29 +475,29 @@ def helppatcher(info):
         lines += [_line(b, 0, f'obj-{m}', 0), _line(f'obj-{m}', 0, f'obj-{ap}', 0),
                   _line(f'obj-{ap}', 0, f'obj-{cp}', 0), _line(f'obj-{cp}', 0, f'obj-{rx}', 0),
                   _line(f'obj-{rx}', 0, f'obj-{launch}', 0)]
-        yb += 28
+        yb += 29
     for t in info['tutorials']:
         label, url = VIMEO[t]
-        b = button(f'Video tutorial: {label}', [x0, yb, 300, 22])
+        b = button(f'Video tutorial: {label}', [x0, yb, 300, 23])
         m = nid()
         boxes.append(_box(m, 'message', hidden_rect(), text=url, numinlets=2, numoutlets=1,
                           outlettype=[''], hidden=1))
         lines += [_line(b, 0, f'obj-{m}', 0), _line(f'obj-{m}', 0, f'obj-{launch}', 0)]
-        yb += 28
+        yb += 29
     yb += 10
-    comment('Demo', [x0, yb, 300, 20], 13)
-    yb += 24
+    comment('Demo', [x0, yb, 300, 24], 16)
+    yb += 29
     demos = [DEMO] + ([LIVE_DEMO] if 'livebuffer' in info['name'] else [])
     pc = nid()
     boxes.append(_box(pc, 'newobj', hidden_rect(), text='pcontrol', numinlets=1, numoutlets=1,
                       outlettype=[''], hidden=1))
     for d in demos:
-        b = button(f'Open {d[:-7]}', [x0, yb, 300, 22])
+        b = button(f'Open {d[:-7]}', [x0, yb, 300, 23])
         m = nid()
         boxes.append(_box(m, 'message', hidden_rect(), text=f'load {d}', numinlets=2,
                           numoutlets=1, outlettype=[''], hidden=1))
         lines += [_line(b, 0, f'obj-{m}', 0), _line(f'obj-{m}', 0, f'obj-{pc}', 0)]
-        yb += 28
+        yb += 29
     height = max(y + 12, yb + 20)
     for b in boxes:
         r = b['box']['patching_rect']
@@ -584,10 +584,6 @@ def check(out):
                     and hidden & {l['patchline']['source'][0], l['patchline']['destination'][0]}]
             if seen:
                 bad.append(f'{h}: {len(seen)} cords of hidden boxes are visible in the locked view')
-            for b in (b['box'] for b in p['boxes']):
-                if b.get('maxclass') == 'comment' and b.get('fontsize') == 11 \
-                        and _lines(b['text'], b['patching_rect'][2]) > b.get('linecount', 1):
-                    bad.append(f'{h}: text cut off: {b["text"][:40]}...')
             if not any(b['box'].get('maxclass') == 'bpatcher' and b['box'].get('name') == patcher + '.maxpat'
                        for b in p.get('boxes', [])):
                 bad.append(f'{h}: no bpatcher of {patcher}.maxpat')
