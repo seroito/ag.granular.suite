@@ -698,7 +698,7 @@ def render_main(args):
     s.walk(patcher, 'x', 'x', view == 'presentation')
     low = {x[9] for x in s.low if x[4] == rview}
     ovl = {x[7] for x in s.overlaps if x[2] == rview} | {x[8] for x in s.overlaps if x[2] == rview}
-    if rview == 'patching':     # patch cords, straight, above the panels as Max draws them
+    if rview == 'patching':     # patch cords with their bends, above the panels as Max draws them
         for b in [x for x in order if painter(x, style, th)]:
             d.rectangle(R(rect_of(b, rview)), fill=col(over(painter(b, style, th), patcher_bg(patcher, bgv, th, style)[0])))
         order = [x for x in order if not painter(x, style, th)]
@@ -710,7 +710,8 @@ def render_main(args):
                 continue
             a, z = rect_of(ids[si], rview), rect_of(ids[di], rview)
             put = lambda r, k, n: r[0] + 8 + ((r[2] - 16) * k / (n - 1) if n > 1 else 0) - x0
-            d.line([put(a, so, ids[si].get('numoutlets', 1)) * scale, (a[1] + a[3] - y0) * scale,
+            bends = [(v - (y0 if k % 2 else x0)) * scale for k, v in enumerate(pl['patchline'].get('midpoints') or [])]
+            d.line([put(a, so, ids[si].get('numoutlets', 1)) * scale, (a[1] + a[3] - y0) * scale, *bends,
                     put(z, dn, ids[di].get('numinlets', 1)) * scale, (z[1] - y0) * scale], fill=col(cord), width=scale)
     for b in order:
         c, r = b.get('maxclass'), rect_of(b, rview)
