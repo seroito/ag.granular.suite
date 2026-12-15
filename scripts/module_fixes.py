@@ -21,6 +21,10 @@ cue list:  /modulate/grain/window/p1/writemode 2 (multiply) with a value of 0 to
            send1-level * gain * gain, all random for each grain. It stays random; its values are multiplied so that send 2
            is as loud on average (RMS) as before the fix: see loudness_factor().
 
+presets:   (user test 11, 2026-12-15) /control presets 25 and 26 set <unit>/random/mode for ten units whose patcher deletes
+           that parameter (argument 5 of control.unit is 0 or missing): "No message or parameter named ...". All are 0.
+           /control: view/highlight is only in preset 1, so every mix with it reported a gap; now in all presets.
+
 General checks for both modules: every FTM variable used is defined, every r #0/... .from has its s.
 """
 import json
@@ -50,6 +54,9 @@ VIEW_BOXES = (('gain', [829.0, 665.0]), ('length', [1029.0, 665.0]))
 CUE_FACTORS = {**{f'random_fx{n}': 4.0125 for n in (14, 15)}, **{f'random_fx{n}': 3.2369 for n in (16, 17, 18, 19)}}
 SCALED = ('list/values', 'offset', 'random/maxdev')
 P1 = re.compile(r'(/modulate/grain/window/p1/writemode) 2\b')
+PRESET = re.compile(r"<preset number='(\d+)'.*?</preset>", re.S)
+RANDOM_MODE = re.compile(r"[ \t]*<item name='([^'/]+)/random/mode'[^\n]*\n")
+HIGHLIGHT = re.compile(r"[ \t]*<item name='view/highlight'[^\n]*\n")
 LOCAL = {'row', 'index', 'idx', 'self', 'x'}        # FTM's own names and variables set inside an expression
 
 
@@ -139,6 +146,33 @@ def names(p, name):
             + [f'{name}: r {r}: nothing sends it' for r in sorted(received - sent)])
 
 
+def units_without_mode(p):
+    """Units of control.unit.maxpat that delete their random/mode parameter: argument 5 is 0 or missing."""
+    units = [b.get('args') or [] for _, b, _ in boxes(p) if b.get('name') == 'control.unit.maxpat']
+    return {a[1] for a in units if len(a) > 1 and not (len(a) > 4 and a[4])}
+
+
+def presets(xml, name, without_mode, fix):
+    """The preset file of a module: no item for a deleted parameter, view/highlight in all presets or in none."""
+    bad = []
+    line = HIGHLIGHT.search(xml)
+
+    def one(m):
+        t = m.group(0)
+        for u in RANDOM_MODE.findall(t):
+            if u in without_mode:
+                bad.append(f'{name}.xml: preset {m.group(1)}: {u}/random/mode does not exist')
+        t = RANDOM_MODE.sub(lambda i: '' if i.group(1) in without_mode else i.group(0), t)
+        if line and not HIGHLIGHT.search(t):
+            bad.append(f'{name}.xml: preset {m.group(1)}: view/highlight of preset 1 is missing')
+            end = t.rindex('</preset>')
+            start = t.rindex('\n', 0, end) + 1
+            t = t[:start] + line.group(0) + t[start:]
+        return t
+    new = PRESET.sub(one, xml)
+    return bad, new if fix else xml
+
+
 def cues(lines, fix):
     """The cue list; scaled values carry no mark, so the level 1 2 3 of the original is what counts as unfixed."""
     bad, cue, out = [], None, []
@@ -176,6 +210,17 @@ def run(root, fix=False):
                         json.dump(data, fh, indent='\t', ensure_ascii=False)
                         fh.write('\n')
                 bad += b + ([] if fix else names(data['patcher'], name))
+                xml = os.path.join(dp, name + '.xml')
+                if not os.path.isfile(xml):
+                    bad.append(f'{name}.xml not found beside its patcher')
+                    continue
+                with open(xml, encoding='iso-8859-1', newline='') as fh:
+                    old = fh.read()
+                b, new = presets(old, name, units_without_mode(data['patcher']), fix)
+                if new != old:
+                    with open(xml, 'w', encoding='iso-8859-1', newline='') as fh:
+                        fh.write(new)
+                bad += b
             elif f == CUES:
                 found.add(f)
                 with open(path, encoding='utf-8', newline='') as fh:
@@ -196,16 +241,30 @@ def self_test():
     with tempfile.TemporaryDirectory() as tmp:
         for m in TEXTS:
             shutil.copy(os.path.join(ROOT, m, m + '.maxpat'), tmp)
+            shutil.copy(os.path.join(ROOT, m, m + '.xml'), tmp)
         shutil.copy(os.path.join(ROOT, 'misc', CUES), tmp)
         old = run(tmp)
         for what in ('$revese is not', 'speedTranspose.from: nothing', 'does not reach gain', '$send1-level * $gain',
-                     'translate Hz', 'random_fx19: send2-level/offset', 'random_fx19: modulate'):
+                     'translate Hz', 'preset 25: delay/random/mode', 'preset 26: transposition/random/mode',
+                     'control.xml: preset 2: view/highlight',
+                     'random_fx19: send2-level/offset', 'random_fx19: modulate'):
             want(any(what in x for x in old), f'the originals pass: {what}')
         with open(os.path.join(tmp, CUES)) as fh:
             before = fh.read().split('\n')
         run(tmp, fix=True)
         left = run(tmp)
         want(not left, f'left after the fix: {left[:5]}')
+        want(not any('length/random/mode' in x for x in old), 'length/random/mode exists and is reported')
+        for m in TEXTS:
+            def items(folder):
+                with open(os.path.join(folder, m + '.xml'), encoding='iso-8859-1') as fh:
+                    return {p.group(1): re.findall(r'<item.*', p.group(0)) for p in PRESET.finditer(fh.read())}
+            a, b = items(os.path.join(ROOT, m)), items(tmp)
+            for n in a:
+                kept = [x for x in a[n] if 'view/highlight' not in x and x in b[n]]
+                gone = [x for x in a[n] if x not in b[n]]
+                want(list(a) == list(b) and len(kept) + 1 == len(b[n]) and all('/random/mode' in x for x in gone)
+                     and len(gone) == (10 if m == CONTROL and n in ('25', '26') else 0), f'{m} preset {n}: other items changed')
         with open(os.path.join(tmp, CUES)) as fh:
             after = fh.read().split('\n')
         changed = sum(a != b for a, b in zip(before, after))
