@@ -248,6 +248,49 @@ TEXTS = [(re.compile(p), t) for p, t in (
     (r'sequence/savedPath', 'Returns the full path of the file to which a sequence has just been saved'))]
 
 
+# Added to the author's description: what scripts/module_fixes.py changed in the package copies (user, 2026-12-16).
+# (module, parameter): text for the reference page and the module's HTML page; NOTES: heading and text in the help file.
+MODULATE = 'jmod.ag.granular.modulate'
+ADDED = {(MODULATE, 'stereo-out/writemode'):
+         '0 = bypass: the position and gain of the incoming grain stay as they are. 1 = add, 2 = multiply: the generated value '
+         'is added to the grain\'s position or multiplied with it, and the grain\'s own gain is multiplied by the gain of this '
+         'module (1 = no change), so quiet grains stay quiet. 3 = replace: position and gain both come from this module. '
+         'Changed from the 2014 version, where add and multiply also replaced the grain\'s gain',
+         (MODULATE, 'gain/offset'):
+         'How the resulting gain acts on the stereo output depends on stereo-out/writemode: with add and multiply the grain\'s '
+         'own gain is multiplied by it, with replace it becomes the grain\'s gain, with bypass it has no effect there'}
+NOTES = {MODULATE: ('Stereo-out and gain',
+                    'What the write mode of stereo-out does with a grain:\n'
+                    '\u2022 bypass: position and gain stay as they are.\n'
+                    '\u2022 add, multiply: the position changes. The grain keeps its own gain, multiplied by GAIN of this '
+                    'module (1 = no change), so quiet grains stay quiet.\n'
+                    '\u2022 replace: position and gain both come from this module, so all grains get its GAIN.\n'
+                    'In the 2014 version add and multiply also replaced the gain.')}
+
+
+def _with_added(info, e):
+    """The entry's text, with the sentences of ADDED after the author's own."""
+    d, more = _text(e), ADDED.get((info['name'], e['name']))
+    return f'{d.rstrip(".")}. {more}' if more else d
+
+
+def html_page(path, name):
+    """The sentences of ADDED in the package copy of the module's HTML page, after the author's description."""
+    with open(path, encoding='iso-8859-1', newline='') as f:
+        page = f.read()
+    for (module, entry), more in ADDED.items():
+        more = escape(more) + '.'
+        if module != name or more in page:
+            continue
+        cell = re.compile(r'(<td class="instructionName"> ' + re.escape(entry) +
+                          r' </td>(?:(?!<tr>).)*?<td class ="instructionDescription">)([^<]*?)\s*(</td>)', re.S)
+        page, n = cell.subn(lambda m: f'{m.group(1)}{m.group(2).rstrip(". ")}. {more} {m.group(3)}', page)
+        if n != 1:
+            sys.exit(f'{path}: {n} descriptions of {entry}, not 1')
+    with open(path, 'w', encoding='iso-8859-1', newline='') as f:
+        f.write(page)
+
+
 def _text(e):
     own = _fix(e.get('description', ''))
     if own and own.lower() != e['name'].lower():
@@ -376,7 +419,7 @@ def refpage(info):
                 x += ['\t\t\t<arglist>',
                       f"\t\t\t\t<arg name='value' optional='0' type='{ARGTYPE.get(t, 'list')}' />",
                       '\t\t\t</arglist>']
-            d = _text(e)
+            d = _with_added(info, e)
             x += [f'\t\t\t<digest>{escape(_fix(_sentence(d)))}</digest>',
                   f'\t\t\t<description>{escape(d.rstrip(".") + ".")} {label}: {escape(_details(e))}.'
                   f'{" (Not on the module&apos;s 2014 HTML page.)" if e.get("newer") else ""}</description>',
@@ -524,6 +567,14 @@ def helppatcher(info):
                           numoutlets=1, outlettype=[''], hidden=1))
         lines += [_line(b, 0, f'obj-{m}', 0), _line(f'obj-{m}', 0, f'obj-{pc}', 0)]
         yb += 29
+    if info['name'] in NOTES:
+        title, text = NOTES[info['name']]
+        yb += 10
+        comment(title, [x0, yb, 300, 24], 16)
+        yb += 29
+        n_lines = sum(_lines(t, 345) for t in text.split('\n'))
+        comment(text, [x0, yb, 345, 6 + 15 * n_lines], 13, linecount=n_lines)
+        yb += 6 + 15 * n_lines
     height = max(y + 12, yb + 20)
     for b in boxes:
         r = b['box']['patching_rect']
@@ -560,6 +611,9 @@ def write(out):
         with open(os.path.join(ref, info['name'] + '.maxref.xml'), 'w', encoding='utf-8', newline='\n') as f:
             f.write(refpage(info))
         pages += 1
+        page = os.path.join(out, 'patchers', folder, info['name'] + '.html')
+        if any(m == info['name'] for m, _e in ADDED):
+            html_page(page, info['name'])
         hp = os.path.join(out, 'help', info['name'] + '.maxhelp')
         if not os.path.exists(hp):
             with open(hp, 'w', encoding='utf-8', newline='\n') as f:
@@ -608,9 +662,16 @@ def check(out):
                 bad.append(f'{r}: no inlets (Max reference pages list them; user test 7)')
         except (OSError, Exception) as e:  # noqa: BLE001 - any parse error is a finding
             bad.append(f'{r}: {e}')
+        for (module, entry), more in ADDED.items():
+            for path in (r, os.path.join(out, 'patchers', folder, patcher + '.html')) if module == patcher else ():
+                with open(path, encoding='iso-8859-1') as f:
+                    if escape(more) not in f.read():
+                        bad.append(f'{path}: {entry}: the text about the changed behaviour is missing')
         try:
             with open(h, encoding='utf-8') as f:
                 p = json.load(f)['patcher']
+            if patcher in NOTES and NOTES[patcher][1] not in [b['box'].get('text') for b in p['boxes']]:
+                bad.append(f'{h}: the note "{NOTES[patcher][0]}" is missing')
             hidden = {b['box']['id'] for b in p['boxes'] if b['box'].get('hidden')}
             seen = [l for l in p['lines'] if not l['patchline'].get('hidden')
                     and hidden & {l['patchline']['source'][0], l['patchline']['destination'][0]}]

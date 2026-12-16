@@ -11,6 +11,9 @@ modulate:  reverse "replace" wrote $revese, an FTM variable nobody defines; the 
            own name, revese/writemode, stays: presets and cues use it.)
            stereo-out "add" and "multiply" took the recorded position as left level + left channel, so "add 0" moved
            output 1 to 2. Now left channel + right level / (left level + right level) = channel + pan.
+           stereo-out "add" and "multiply" also replaced the recorded gain by the module's own gain (normally 1), so all grains
+           became equally loud, though only the position was to change. Now gain = recorded gain * the module's gain; "replace"
+           stays as the author made it (user's decision, 2026-12-16; the demo's cues and presets all use "bypass").
            translate Hz ms: Max 9 knows the unit hz.
 both:      send2-level with a gain other than 0 or 1 was send1-level * gain, and send1-level had the gain already.
            trigger/play/speedTranspose: the number box and the player listened to other names (speedTrans).
@@ -48,6 +51,14 @@ TEXTS = {CONTROL: BOTH,
                            (f'_($stereo-out += {OLD_PAN})', f'_($stereo-out += {PAN})'),
                            (f'_($stereo-out *= {OLD_PAN})', f'_($stereo-out *= {PAN})'),
                            ('translate Hz ms', 'translate hz ms'))}
+# stereo-out add and multiply: the levels of the new position times the recorded gain (left level + right level), before
+# WRITE_LEVELS overwrites it. The levels are computed anew for every grain, and /play copies each grain it sends.
+RECORDED = '($gr.params.fvec[13] + $gr.params.fvec[15])'
+KEEP_GAIN = (f'_($stereo-out.L.level = $stereo-out.L.level * {RECORDED}) '
+             f'($stereo-out.R.level = $stereo-out.R.level * {RECORDED});')
+WRITE_LEVELS = ('_($gr.params.fvec set 13 _$stereo-out.L.level _$stereo-out.L.channel _$stereo-out.R.level '
+                '_$stereo-out.R.channel _);')
+STEREO = {'add': f'_($stereo-out += {PAN})', 'multiply': f'_($stereo-out *= {PAN})', 'replace': '_$stereo-out'}
 VIEW_MIN = 'jcom.message all/list/multislider/view/step/min '
 VIEW_BOXES = (('gain', [829.0, 665.0]), ('length', [1029.0, 665.0]))
 # send2-level factor of the cues, loudness_factor(largest random deviation)
@@ -94,6 +105,94 @@ def boxes(p, args=None):
             yield from boxes(b['patcher'], b.get('args') if b['maxclass'] == 'bpatcher' else args)
 
 
+def cords(q):
+    return [(l['patchline']['source'], l['patchline']['destination']) for l in q['lines']]
+
+
+def stereo_trigger(q, by, mode):
+    """The t b b b behind the gate that computes the position of MODE, or None (the send boxes have other texts)."""
+    texts = (STEREO[mode], STEREO[mode].replace(PAN, OLD_PAN))
+    ids = [a[0] for a, c in cords(q) if text(by[c[0]]) in texts and text(by[a[0]]) == 't b b b']
+    return ids[0] if len(ids) == 1 else None
+
+
+def keep_gain(p, name, fix):
+    """stereo-out add and multiply must pass KEEP_GAIN before WRITE_LEVELS; replace must not."""
+    places = [q for q, b, _ in boxes(p) if text(b) == WRITE_LEVELS]
+    if len(places) != 1:
+        return [f'{name}: {len(places)} boxes write the stereo-out levels, not 1']
+    q, bad = places[0], []
+    by = {b['box']['id']: b['box'] for b in q['boxes']}
+    write = next(i for i, b in by.items() if text(b) == WRITE_LEVELS)
+    for mode in ('add', 'multiply'):
+        trigger = stereo_trigger(q, by, mode)
+        if trigger is None:
+            bad.append(f'{name}: the trigger of stereo-out {mode} not found')
+            continue
+        if ([trigger, 0], [write, 0]) not in cords(q):
+            continue
+        bad.append(f'{name}: stereo-out {mode} replaces the recorded gain')
+        if not fix:
+            continue
+        keep = next((i for i, b in by.items() if text(b) == KEEP_GAIN), None)
+        if keep is None:
+            n = max(int(i[4:]) for i in by)
+            order, keep = f'obj-{n + 1}', f'obj-{n + 2}'
+            x, y = by[write]['patching_rect'][:2]
+            new = [{**by[trigger], 'id': order, 'numoutlets': 2, 'outlettype': ['bang', 'bang'], 'text': 't b b',
+                    'patching_rect': [x, y - 70, 32.0, 19.0]},
+                   {**{k: v for k, v in by[write].items() if not k.startswith('presentation')}, 'id': keep, 'linecount': 4,
+                    'text': [KEEP_GAIN], 'patching_rect': [x + 333, y - 93, 275.0, 52.0]}]      # free room there
+            for b in new:
+                q['boxes'].append({'box': b})
+                by[b['id']] = b
+            q['lines'] += [{'patchline': {'source': s, 'destination': d}} for s, d in
+                           (([order, 1], [keep, 0]), ([order, 0], [write, 0]))]
+        order = next(a[0] for a, c in cords(q) if c[0] == keep)
+        for l in q['lines']:
+            if (l['patchline']['source'], l['patchline']['destination']) == ([trigger, 0], [write, 0]):
+                l['patchline']['destination'] = [order, 0]
+    trigger = stereo_trigger(q, by, 'replace')
+    if trigger is None or ([trigger, 0], [write, 0]) not in cords(q):
+        bad.append(f'{name}: stereo-out replace does not write its levels directly')
+    return bad
+
+
+def play_stereo(p, mode, grain, value, gain):
+    """What stereo-out MODE makes of GRAIN = [left level, left channel, right level, right channel]: follows the cords from
+    the mode's trigger, right outlet first, and computes the FTM texts. Only the branch without wrapping is modelled."""
+    q = next(q for q, b, _ in boxes(p) if text(b) == WRITE_LEVELS)
+    by = {b['box']['id']: b['box'] for b in q['boxes']}
+    fvec, v, out = [0.0] * 13 + list(grain), {'stereo-out': value, 'gain': gain}, list(grain)
+
+    def number(t):
+        t = re.sub(r'\$gr\.params\.fvec\[(\d+)\]', r'F[\1]', t)
+        return eval(re.sub(r'\$([\w.-]+)', r'V["\1"]', t), {'__builtins__': {}}, {'F': fvec, 'V': v})
+
+    def bang(i):
+        t = text(by[i])
+        if re.fullmatch('t( b)+', t):
+            for o in reversed(range(by[i]['numoutlets'])):
+                for a, c in cords(q):
+                    if a == [i, o]:
+                        bang(c[0])
+        elif t == WRITE_LEVELS:
+            out[:] = [v[f'stereo-out.{s}'] for s in ('L.level', 'L.channel', 'R.level', 'R.channel')]
+        elif t == '_$gain':         # sel 0. 1. and the three p set_gr.params_and_wrap
+            channel, pan = divmod(v['stereo-out'], 1)
+            v.update({'stereo-out.L.level': (1 - pan) * gain, 'stereo-out.L.channel': channel,
+                      'stereo-out.R.level': pan * gain, 'stereo-out.R.channel': channel + 1})
+        elif t in (STEREO['add'], STEREO['multiply']):
+            v['stereo-out'] = number(f'$stereo-out {t[14]} {t[17:-1]}')
+        elif t == KEEP_GAIN:
+            for name, term in re.findall(r'\(\$([\w.-]+) = (.*?\))\)', t):
+                v[name] = number(term)
+        elif t != STEREO['replace']:
+            raise ValueError(f'unknown box {t}')
+    bang(stereo_trigger(q, by, mode))
+    return out
+
+
 def module(p, name, fix):
     bad = []
     texts = [text(b) for _, b, _ in boxes(p)]
@@ -106,6 +205,8 @@ def module(p, name, fix):
                 bad.append(f'{name}: {old}')
                 if fix:
                     b['text'] = [new] if isinstance(b['text'], list) else new
+    if name == MODULATE:
+        bad += keep_gain(p, name, fix)
     for q, b, _ in list(boxes(p)):
         if not text(b).startswith(VIEW_MIN):
             continue
@@ -245,7 +346,7 @@ def self_test():
         shutil.copy(os.path.join(ROOT, 'misc', CUES), tmp)
         old = run(tmp)
         for what in ('$revese is not', 'speedTranspose.from: nothing', 'does not reach gain', '$send1-level * $gain',
-                     'translate Hz', 'preset 25: delay/random/mode', 'preset 26: transposition/random/mode',
+                     'translate Hz', 'stereo-out add replaces', 'stereo-out multiply replaces', 'preset 25: delay/random/mode', 'preset 26: transposition/random/mode',
                      'control.xml: preset 2: view/highlight',
                      'random_fx19: send2-level/offset', 'random_fx19: modulate'):
             want(any(what in x for x in old), f'the originals pass: {what}')
@@ -265,6 +366,25 @@ def self_test():
                 gone = [x for x in a[n] if x not in b[n]]
                 want(list(a) == list(b) and len(kept) + 1 == len(b[n]) and all('/random/mode' in x for x in gone)
                      and len(gone) == (10 if m == CONTROL and n in ('25', '26') else 0), f'{m} preset {n}: other items changed')
+        # stereo-out: the sound of add, multiply and replace, author's cords against the corrected ones
+        with open(os.path.join(tmp, MODULATE + '.maxpat'), encoding='utf-8') as fh:
+            new = json.load(fh)['patcher']
+        with open(os.path.join(ROOT, MODULATE, MODULATE + '.maxpat'), encoding='utf-8') as fh:
+            author = json.load(fh)['patcher']
+        for _, b, _ in boxes(author):           # the position fixed, the gain not
+            b.update({'text': [next((n for o, n in TEXTS[MODULATE] if text(b) == o), text(b))]} if 'text' in b else {})
+        for recorded, gain in ((.3, 1), (.3, .5), (1, .5), (0, 1), (2, 0)):
+            grain = [.75 * recorded, 2, .25 * recorded, 3]          # channel 2.25
+            for mode, value, where in (('add', .5, 2.75), ('add', 0, 2.25), ('multiply', 2, 4.5), ('replace', 1.5, 1.5)):
+                if not recorded and mode != 'replace':
+                    where = None            # a silent grain has no pan position
+                a, b = play_stereo(author, mode, grain, value, gain), play_stereo(new, mode, grain, value, gain)
+                loud = gain if mode == 'replace' else recorded * gain
+                what = f'stereo-out {mode}: recorded gain {recorded}, gain {gain}: {a} -> {b}'
+                want(abs(b[0] + b[2] - loud) < 1e-9 and abs(a[0] + a[2] - gain) < 1e-9, what)
+                want(a[1::2] == b[1::2], what + ': channels')
+                want(mode != 'replace' or a == b, what + ': replace changed')
+                want(not loud or where is None or abs(b[1] + b[2] / loud - where) < 1e-4, what + ': position')
         with open(os.path.join(tmp, CUES)) as fh:
             after = fh.read().split('\n')
         changed = sum(a != b for a, b in zip(before, after))
