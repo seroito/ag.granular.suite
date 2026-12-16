@@ -77,6 +77,11 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
 - **No macOS builds until the user says "build for macos, too"** (user, 2026-12-09): Windows only.
   `build-randdist.yml` is manual-only for that reason.
 
+- **Message types** (2026-12-16): after a change to `randdist.c` run `python3 scripts/check_method_types.py
+  externals/randdist` (handlers against their registration; the same file is in all the user's Max projects, keep the
+  copies the same). TO FIX (user, 2026-12-16; steps in JamomaCore-0.5.7
+  `port-notes/max9-review.md`, "Open: message types", 4): four handlers take `short argc` (Max passes long; works up
+  to 32767 atoms) and `loadbang` is registered without A_CANT.
 - Push only to `origin` (the fork); nothing goes upstream. Follow only `upstream/master`.
 - **Originals stay**: converted patchers go beside the originals or on `dev` as separate commits that
   can be compared; the existing upstream clone `<DATA>/DATA/DEV/git/ag.granular.suite` stays untouched.
