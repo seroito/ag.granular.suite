@@ -94,7 +94,7 @@ typedef struct _rdist{
 	int savestate;
 } t_rdist;
 
-void rdist_anything(t_rdist *x, t_symbol *msg, short argc, t_atom *argv);
+void rdist_anything(t_rdist *x, t_symbol *msg, long argc, t_atom *argv);
 void rdist_init_seed(t_rdist *x, t_symbol *msg, int argc, t_atom *argv);
 void rdist_bang(t_rdist *x);
 void rdist_distlist(t_rdist *x, long n);
@@ -108,10 +108,10 @@ void rdist_setstate(t_rdist *x, t_object *attr, int argc, t_atom *argv);
 void rdist_rememberstate(t_rdist *x);
 void rdist_resetstate(t_rdist *x);
 void rdist_assist(t_rdist *x, void *b, long m, long a, char *s);
-void *rdist_new(t_symbol *msg, short argc, t_atom *argv);
-void rdist_anything(t_rdist *x, t_symbol *msg, short argc, t_atom *argv);
-void rdist_list(t_rdist *x, t_symbol *msg, short argc, t_atom *argv);
-void rdist_nonparametric(t_rdist *x, t_symbol *msg, short argc, t_atom *argv);
+void *rdist_new(t_symbol *msg, long argc, t_atom *argv);
+void rdist_anything(t_rdist *x, t_symbol *msg, long argc, t_atom *argv);
+void rdist_list(t_rdist *x, t_symbol *msg, long argc, t_atom *argv);
+void rdist_nonparametric(t_rdist *x, t_symbol *msg, long argc, t_atom *argv);
 void rdist_int(t_rdist *x, long n);
 void rdist_float(t_rdist *x, double n);
 //void rdist_seed(t_rdist *x, long s);
@@ -143,7 +143,7 @@ int main(void){
 	//class_addmethod(c, (method)rdist_rememberstate, "rememberstate", 0);
         class_addmethod(c, (method)rdist_tellmeeverything, "tellmeeverything", 0);
 
-	class_addmethod(c, (method)rdist_loadbang, "loadbang", 0);
+	class_addmethod(c, (method)rdist_loadbang, "loadbang", A_CANT, 0);
 	/*
 	CLASS_ATTR_LONG(c, "seed", 0, t_rdist, seed);
 	CLASS_ATTR_DEFAULTNAME_SAVE(c, "seed", 0, "-666");
@@ -174,7 +174,7 @@ int main(void){
 	return 0;
 }
 
-void *rdist_new(t_symbol *msg, short argc, t_atom *argv){
+void *rdist_new(t_symbol *msg, long argc, t_atom *argv){
 	t_rdist *x;
 	t_atom ar[2];
 #ifdef WIN_VERSION
@@ -274,9 +274,9 @@ void rdist_bang(t_rdist *x){
 	//outlet_anything(x->r_out0, msg, stride, x->r_output_buffer);
 }
 
-void rdist_anything(t_rdist *x, t_symbol *msg, short argc, t_atom *argv){
+void rdist_anything(t_rdist *x, t_symbol *msg, long argc, t_atom *argv){
 	if(argc > R_MAX_N_VARS){
-		object_error((t_object *)x, "too many variables (%d, max is %d)", argc, R_MAX_N_VARS);
+		object_error((t_object *)x, "too many variables (%ld, max is %d)", argc, R_MAX_N_VARS);
 		return;
 	}
 
@@ -314,7 +314,7 @@ void rdist_anything(t_rdist *x, t_symbol *msg, short argc, t_atom *argv){
 	}
 }
 
-void rdist_nonparametric(t_rdist *x, t_symbol *msg, short argc, t_atom *argv){
+void rdist_nonparametric(t_rdist *x, t_symbol *msg, long argc, t_atom *argv){
 	double f[argc];
 	int i;
 	x->r_dist = msg;
@@ -329,7 +329,7 @@ void rdist_nonparametric(t_rdist *x, t_symbol *msg, short argc, t_atom *argv){
 	x->r_function = librdist_nonparametric;
 }
 
-void rdist_list(t_rdist *x, t_symbol *msg, short argc, t_atom *argv){
+void rdist_list(t_rdist *x, t_symbol *msg, long argc, t_atom *argv){
 	rdist_anything(x, x->r_dist, argc, argv);
 }
 
