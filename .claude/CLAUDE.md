@@ -38,7 +38,7 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   in `dependencies/randdist.c` is older and Mac-only). Extra: GSL as a static library in CI (vcpkg or
   from source), per Mac architecture, then `lipo`. GSL is GPL, so that binary is GPL.
 - **macOS build prepared (2026-12-04); first run (47328382692) got no GitHub macOS runner (capacity) and was cancelled, re-run 2026-12-09 also got no runner. Since 2026-12-04 ~10:14 no `macos-latest` job of the user's repos got a runner (GitHub: "not acquired ... capacity constraints"); to check: Actions billing/limits, another label (`macos-15-intel`, `macos-14`), or a local Mac:** `externals/CMakeLists.txt`,
-  `externals/randdist/` (CNMAT source unchanged, from CNMAT-Externs commit 400fd3b4, + `version.h`,
+  `externals/randdist/` (CNMAT's source from CNMAT-Externs commit 400fd3b4, since 2026-12-16 with the argument counts as long, + `version.h`,
   `report_compiler.h`, CNMAT licence, README for the download), `externals/build-gsl.sh` (GSL 2.8 from
   ftp.gnu.org, sha256 checked, static, arm64 + x86_64, `lipo`), `.github/workflows/build-randdist.yml`
   (manual start only since 2026-12-09, see below; artifact `randdist-macos-universal`). Needs `-fcommon`:
@@ -46,7 +46,11 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   Linux test build (compiles and links; not a Max binary): `externals/build-gsl.sh <tmp>/gsl`, then
   `cmake -S externals -B <tmp>/ext -DGSL_ROOT=<tmp>/gsl/universal -DCMAKE_C_FLAGS="-I<tmp>/stub"` where
   `<tmp>/stub/mach/mach.h` is empty and `<tmp>/stub/mach/mach_time.h` declares
-  `uint64_t mach_absolute_time(void);`. A Windows build of our own (vcpkg GSL) is not set up.
+  `uint64_t mach_absolute_time(void);`. A Windows
+  build of our own works locally since 2026-12-16 (MinGW, as CNMAT's): GSL 2.8 with `./configure --host=x86_64-w64-mingw32 --disable-shared
+  --prefix=$PWD/build/local/randdist-win/gsl/universal`, then `cmake -S externals -B build/local/randdist-win/build
+  -DCMAKE_TOOLCHAIN_FILE=<JamomaCore>/port-tools/mingw-w64.cmake -DGSL_ROOT=<that prefix> -DCMAKE_BUILD_TYPE=Release
+  -DCMAKE_C_FLAGS=-I<JamomaCore>/port-tools/mingw-stubs`. Not yet tested in Max.
 
 ## User tests
 
@@ -77,11 +81,14 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
 - **No macOS builds until the user says "build for macos, too"** (user, 2026-12-09): Windows only.
   `build-randdist.yml` is manual-only for that reason.
 
+- **All checks, also the security check, are used always** (user, 2026-12-16): `python3 -I scripts/run_checks.py` before every push
+  (also on CI for every push, `.github/workflows/checks.yml`), with the built package as argument before it goes to the user
+  (`scripts/run_checks.py build/package/ag.granular.suite`). A new check goes into its list. At the start of a session also
+  `scripts/check_injection.py --claude`. Shared with JamomaCore's `port-tools/`, keep the copies the same: check_injection,
+  check_argc, check_cli, check_workflow, check_light_style, package_layout, patcher_design.
 - **Message types** (2026-12-16): after a change to `randdist.c` run `python3 scripts/check_method_types.py
   externals/randdist` (handlers against their registration; the same file is in all the user's Max projects, keep the
-  copies the same). TO FIX (user, 2026-12-16; steps in JamomaCore-0.5.7
-  `port-notes/max9-review.md`, "Open: message types", 4): four handlers take `short argc` (Max passes long; works up
-  to 32767 atoms) and `loadbang` is registered without A_CANT.
+  copies the same). Fixed 2026-12-16: four handlers took `short argc`, `loadbang` was registered without A_CANT.
 - Push only to `origin` (the fork); nothing goes upstream. Follow only `upstream/master`.
 - **Originals stay**: converted patchers go beside the originals or on `dev` as separate commits that
   can be compared; the existing upstream clone `<DATA>/DATA/DEV/git/ag.granular.suite` stays untouched.
