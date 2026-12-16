@@ -85,7 +85,7 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   (also on CI for every push, `.github/workflows/checks.yml`), with the built package as argument before it goes to the user
   (`scripts/run_checks.py build/package/ag.granular.suite`). A new check goes into its list. At the start of a session also
   `scripts/check_injection.py --claude`. Shared with JamomaCore's `port-tools/`, keep the copies the same: check_injection,
-  check_argc, check_cli, check_workflow, check_light_style, package_layout, patcher_design.
+  check_argc, check_cli, check_links, check_workflow, check_light_style, package_layout, patcher_design.
 - **Message types** (2026-12-16): after a change to `randdist.c` run `python3 scripts/check_method_types.py
   externals/randdist` (handlers against their registration; the same file is in all the user's Max projects, keep the
   copies the same). Fixed 2026-12-16: four handlers took `short argc`, `loadbang` was registered without A_CANT.
@@ -100,6 +100,8 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   `package-info.json`; with `--samples DIR` the demo's samples in `media/samples`. With `--videos DIR` the author's videos in `media/videos`, opened by the former vimeo/audibledata links
   (`scripts/local_videos.py`). `scripts/local_objects.py`: a stand-in for the author's unpublished `ag.map`, `@type array` -> `decimalArray`.
   `scripts/module_fixes.py`: faults of the original /control, /modulate and cue list (2026-12-14), with check and `--self-test`.
+  `scripts/link_fixes.py` (2026-12-16): dead links of the demos, module pages and readme replaced or removed; "modules overview" opens a page
+  built from the readme's module descriptions. `scripts/check_links.py` (copy of JamomaCore's, `--online` before a release).
   Every build for the user needs both options. A plain copy of this repository in Packages does not work: Max does not search a
   package's own top-level folders, so the demo's bpatchers fail ("error loading patcher jmod.ag.granular.*",
   user test 2). Only one copy of the suite in Packages.

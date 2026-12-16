@@ -426,6 +426,15 @@ def main():
             print(f'warning: video missing in {videos}: {m}')
         for problem in local.check(out):
             print(f'warning: {problem}')
+    for f in ('License.txt', 'Readme.md'):
+        shutil.copy2(os.path.join(ROOT, f), out)
+    # dead links of the demos, module pages and readme: scripts/link_fixes.py (after the videos, whose boxes it uses)
+    spec = importlib.util.spec_from_file_location('link_fixes', os.path.join(ROOT, 'scripts', 'link_fixes.py'))
+    links = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(links)
+    print(f'link fixes: {links.run(out)} files')
+    for problem in links.check(out):
+        print(f'warning: {problem}')
     # help files after the design guideline: scripts/help_design.py, the same file as in JamomaCore-0.5.7 port-tools
     spec = importlib.util.spec_from_file_location('help_design', os.path.join(ROOT, 'scripts', 'help_design.py'))
     hdesign = importlib.util.module_from_spec(spec)
@@ -462,8 +471,6 @@ def main():
     spec.loader.exec_module(contrast)
     contrast.main(['--fix', out])
 
-    for f in ('License.txt', 'Readme.md'):
-        shutil.copy2(os.path.join(ROOT, f), out)
     with open(os.path.join(out, 'package-info.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(PACKAGE_INFO, f, indent='\t', ensure_ascii=False)
         f.write('\n')

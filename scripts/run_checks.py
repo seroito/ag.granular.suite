@@ -22,7 +22,8 @@ CHECKS = [
     ['check_cli.py', 'scripts'],                                # unknown options are refused
 ]
 PACKAGE_CHECKS = [['module_fixes.py'], ['check_light_style.py'], ['package_layout.py'], ['check_contrast.py'], ['help_design.py'],
-                  ['live_display.py'], ['module_docs.py', '--check'], ['local_objects.py', '--check']]
+                  ['live_display.py'], ['module_docs.py', '--check'], ['local_objects.py', '--check'],
+                  ['link_fixes.py', '--check']]
 
 
 def run(args):
@@ -50,7 +51,7 @@ def main(argv):
         results.append(run(['make_package.py', package]))
         results += [run(c + [package]) for c in PACKAGE_CHECKS]
     for package in argv:
-        results += [run(c + [os.path.abspath(package)]) for c in PACKAGE_CHECKS + [['local_videos.py', '--check']]]
+        results += [run(c + [os.path.abspath(package)]) for c in PACKAGE_CHECKS + [['local_videos.py', '--check'], ['check_links.py']]]
     print('%d commands, %d failed' % (len(results), sum(results)))
     return 1 if any(results) else 0
 
