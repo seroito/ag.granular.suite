@@ -6,9 +6,9 @@ Usage:  link_fixes.py PACKAGE_DIR         repair (scripts/make_package.py calls 
         link_fixes.py --self-test
 
 Replaced: in "ag.granular.suite.demo.all+live" the two pieces of the author's former site (audibledata.com, for sale) by the Vimeo and
-SoundCloud pages that "ag.granular.suite.demo.all" uses. Removed, as nothing answers there and nothing replaces it: "Unitas Multiplex -
+SoundCloud pages that "ag.granular.suite.demo.all" uses; Jamoma's closed tutorial page by Garth Paine's video tutorials. Removed, as nothing answers there and nothing replaces it: "Unitas Multiplex -
 about" and "- audio", the download of the samples (they are in
-media/samples), the link to Jamoma's tutorials. The modules' HTML pages: logo and links to Jamoma's own pages, which are in another
+media/samples). The modules' HTML pages: logo and links to Jamoma's own pages, which are in another
 package. "modeules overview" is now "modules overview" (user, 2026-12-16); its page was never in the repository, so overview() writes it
 from the module descriptions of the author's readme. The "Documentation" buttons open their pages the way the videos open (scripts/local_videos.py, user test T10-05).
 Dead addresses in general: scripts/check_links.py.
@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LIVE, ALL = 'ag.granular.suite.demo.all+live.maxpat', 'ag.granular.suite.demo.all.maxpat'
 VIMEO, CLOUD = 'https://vimeo.com/19323406', 'https://soundcloud.com/adrian-g/surr-realism-stereo-downmix'
 OVERVIEW = 'ag.granular.suite_modules_overview.html'
+PAINE = 'https://www.youtube.com/@garthpaine3616/videos'     # Garth Paine's Jamoma tutorials (user, 2026-12-16)
 LOGO = re.compile(r'[ \t]*<img [^>]*jmodular\.icon\.png[^>]*>\r?\n?')
 AWAY = re.compile(r'<a href="\.\./\.\./\.\./documentation/html/\w+\.html">[^<]*</a> \| |<a href="http://pledgie\.com[^"]*">[^<]*</a> \| ')
 
@@ -106,14 +107,12 @@ def demo(top, live, videos):
             b['text'] = new
             b.pop('linecount', None)
             b['patching_rect'][3] = 17.0
-    for word, control in (('samples_for_ag', 'download samples'), ('utorials', 'here')):
-        m = find(p, lambda b: b['maxclass'] == 'message' and word in b['text'] and '://' in b['text'])
-        inlet = into(p, m['id'])[0][0]
-        remove(top, *[b['id'] for b in boxes(top).values() if any(t.startswith(control) for t in b.get('tabs', []))
-                      or b['maxclass'] == 'textbutton' and b.get('text') == control])
-        remove(p, m['id'])
-        drop_inlet(top, sub, inlet)
-    remove(top, find(top, lambda b: 'refer to Jamoma tutorials' in str(b.get('text')))['id'])
+    m = find(p, lambda b: b['maxclass'] == 'message' and 'samples_for_ag' in b['text'])['id']
+    inlet = into(p, m)[0][0]
+    remove(top, *[b['id'] for b in boxes(top).values() if any(t.startswith('download samples') for t in b.get('tabs', []))])
+    remove(p, m)
+    drop_inlet(top, sub, inlet)
+    find(p, lambda b: b['maxclass'] == 'message' and 'utorials' in b['text'] and '://' in b['text'])['text'] = PAINE
     # the module pages through the same boxes as the videos
     launch = find(p, lambda b: 'launchbrowser' in str(b.get('text')))
     chain = find(p, lambda b: b.get('text') == 'absolutepath'
@@ -280,6 +279,12 @@ def self_test():
             to = [boxes(p)[l['patchline']['destination'][0]].get('text') for l in p['lines'] if l['patchline']['source'][0] == m]
             if to != ['absolutepath']:
                 errors.append(f'live {live}: the overview goes to {to}')
+            here = find(data['patcher'], lambda b: b.get('text') == 'here')['id']
+            n = [l['patchline']['destination'][1] for l in data['patcher']['lines'] if l['patchline']['source'][0] == here][0]
+            inlets = sorted((b for b in boxes(p).values() if b['maxclass'] == 'inlet'), key=lambda b: b['patching_rect'][0])
+            to = [boxes(p)[l['patchline']['destination'][0]].get('text') for l in p['lines'] if l['patchline']['source'][0] == inlets[n]['id']]
+            if to != [PAINE]:
+                errors.append(f'live {live}: "here" goes to {to}')
         if run(d):
             errors.append('a second run changes something')
     for e in errors:
