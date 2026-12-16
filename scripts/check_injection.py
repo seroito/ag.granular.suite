@@ -4,6 +4,7 @@
 Usage:  check_injection.py               every tracked and new (not ignored) text file; CI runs this
         check_injection.py --claude      also Claude's own files on this computer (~/.claude: CLAUDE.md,
                                          settings, the memory notes of this project)
+        check_injection.py --tracked     only the tracked files (a project with large local folders git does not know)
         check_injection.py --self-test
 
 One file for every Max project (from LitterPower, 2026-12-16; keep the copies the same). Places looked at and
@@ -32,7 +33,9 @@ import re
 import subprocess
 import sys
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+# The project this copy lies in, however deep its tools folder is
+REPO = os.path.abspath(subprocess.run(['git', '-C', HERE, 'rev-parse', '--show-toplevel'], check=True, capture_output=True).stdout.decode().strip())
 SELF = os.path.relpath(os.path.abspath(__file__), REPO).replace(os.sep, '/')
 KNOWN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'known', 'injection.known')
 
@@ -161,12 +164,13 @@ def report(name, found, known=(), used=None):
 def main(argv):
     if argv == ['--self-test']:
         return self_test()
-    if argv not in ([], ['--claude']):
+    if argv not in ([], ['--claude'], ['--tracked']):
         print(__doc__)
         return 2
-    names = subprocess.run(['git', '-C', REPO, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-                           check=True, capture_output=True).stdout.decode().split('\0')
     tracked = set(subprocess.run(['git', '-C', REPO, 'ls-files', '-z'], check=True, capture_output=True).stdout.decode().split('\0'))
+    names = tracked if argv == ['--tracked'] else subprocess.run(
+        ['git', '-C', REPO, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+        check=True, capture_output=True).stdout.decode().split('\0')
     known, used = load_known(KNOWN), set()
     bad = count = 0
     for name in sorted(set(names) - {''}):
@@ -186,7 +190,7 @@ def main(argv):
             bad += report(k[0], [(1, 'known', 'nothing matches this entry of the list any more: %s %s' % (k[1], k[2]))])
         elif k[0] not in tracked and k[1] != 'autorun':
             bad += report(k[0], [(1, 'known', 'listed, but there is no such file')])
-    if argv:
+    if argv == ['--claude']:
         home = os.path.expanduser('~/.claude')
         slug = re.sub(r'[^A-Za-z0-9]', '-', REPO)
         own = [home + '/CLAUDE.md'] + sorted(glob.glob('%s/projects/%s/memory/*.md' % (home, slug)))
