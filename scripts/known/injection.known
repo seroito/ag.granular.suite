@@ -1,0 +1,5 @@
+# check_injection.py: places looked at and found harmless (2026-12-16). rule<TAB>file<TAB>part of the line ("*" = whole file)
+autorun	.vscode/settings.json	sha256 b326f64ea053437c8fbfd609891d7c1d0623a8680a2a79b2eedb4d83fec07fbf
+patcher	ag.granular.suite.demo.all.maxpat	"text" : ";\rmax launchbrowser $1"
+patcher	dependencies/uc_license.maxpat	"text" : ";\rmax launch_browser http://cnmat.berkeley.edu/"
+patcher	jmod.ag.granular.livebuffer~/ag.granular.suite.demo.all+live.maxpat	"text" : ";\rmax launchbrowser $1"

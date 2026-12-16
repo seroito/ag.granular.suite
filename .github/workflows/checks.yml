@@ -1,0 +1,24 @@
+name: Checks
+
+# Every check of the repository (scripts/run_checks.py), also the security check. Only Linux, no build of externals.
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+# Actions are pinned to full commits (a tag can be moved); check_injection.py fails on one that is not.
+# The run only reads the repository.
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: All checks
+        run: python3 -I scripts/run_checks.py
