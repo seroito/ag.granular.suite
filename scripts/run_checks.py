@@ -21,7 +21,7 @@ CHECKS = [
     ['check_workflow.py', '.github/workflows/build-randdist.yml', '.github/workflows/checks.yml'],
     ['check_cli.py', 'scripts'],                                # unknown options are refused
 ]
-PACKAGE_CHECKS = [['module_fixes.py'], ['check_light_style.py'], ['package_layout.py'], ['check_contrast.py'], ['help_design.py'],
+PACKAGE_CHECKS = [['route_cords.py', '.'], ['module_fixes.py'], ['check_light_style.py'], ['package_layout.py'], ['check_contrast.py'], ['help_design.py'],
                   ['live_display.py'], ['module_docs.py', '--check'], ['local_objects.py', '--check'],
                   ['link_fixes.py', '--check']]
 

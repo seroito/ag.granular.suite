@@ -107,6 +107,7 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   user test 2). Only one copy of the suite in Packages.
 - `scripts/patcher_text.py show FILE | diff FILE FILE | trace [--up] FILE TEXT`: a patcher as text, what differs between two, or what a box
   sends on in Max's order (2026-12-16). The same file in all Max projects. After every fix script: `diff` old package, new package.
+- `scripts/route_cords.py` (2026-12-16, same file as JamomaCore's): last step of `make_package.py`; cords our scripts added get right-angled bends, hidden ones too.
 - What `module_fixes.py` changes in a module is also said in its help file, reference page and HTML page: `ADDED` and `NOTES` in
   `scripts/module_docs.py` (its `--check` fails without them). `play_stereo()` in module_fixes.py runs the cords of stereo-out with numbers.
 - While the user tests `build/package`, build into another folder: `make_package.py ... build/package-next/ag.granular.suite`.

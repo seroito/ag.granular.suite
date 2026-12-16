@@ -516,7 +516,7 @@ def helppatcher(info):
     # right column: buttons
     x0, yb = 40 + max(w, 320) + 20, 122
     launch = nid()
-    boxes.append(_box(launch, 'message', hidden_rect(), text=';\rmax launchbrowser $1',
+    boxes.append(_box(launch, 'message', ['HIDDEN', 1000, 220], text=';\rmax launchbrowser $1',       # the last one: all cords go down to it
                       numinlets=2, numoutlets=1, outlettype=[''], hidden=1))
 
     def button(label, rect):
@@ -579,7 +579,8 @@ def helppatcher(info):
     for b in boxes:
         r = b['box']['patching_rect']
         if r[0] == 'HIDDEN':
-            b['box']['patching_rect'] = [20.0, float(height + 10 + 30 * (r[1] - 1)), 300.0, 22.0]
+            row = min(r[1], hy[0] + 1)
+            b['box']['patching_rect'] = [20.0, float(height + 10 + 30 * (row - 1)), 300.0, 22.0 if row == r[1] else 37.0]
     return {'patcher': {
         'fileversion': 1,
         'appversion': {'major': 9, 'minor': 0, 'revision': 0, 'architecture': 'x64', 'modernui': 1},

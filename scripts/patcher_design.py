@@ -5,7 +5,7 @@ Usage:  patcher_design.py survey [--themes FILE.json] [--theme NAME]... [--style
                                  [--list N] [--json OUT] [--fail] PACKAGE_OR_FILE...
         patcher_design.py themes MAX_THEMES_DIR [USER_THEME.maxtheme] OUT.json
         patcher_design.py calibrate OUT.maxpat
-        patcher_design.py render [--themes FILE.json] [--theme NAME] [--view patching|locked|presentation]
+        patcher_design.py render [--themes FILE.json] [--theme NAME] [--view patching|unlocked|locked|presentation]
                                  [--fonts DIR] [--sub BOXTEXT]... [--styles DIR]... FILE OUT.png
         patcher_design.py --self-test
 
@@ -641,7 +641,7 @@ def render_main(args):
             return usage()
         else:
             rest.append(a)
-    if len(rest) != 2 or view not in ('patching', 'locked', 'presentation') or not os.path.isfile(rest[0]):
+    if len(rest) != 2 or view not in ('patching', 'unlocked', 'locked', 'presentation') or not os.path.isfile(rest[0]):
         return usage()
     fonts = fonts or real_fonts()
     if not fonts:
@@ -651,6 +651,10 @@ def render_main(args):
     with open(rest[0], encoding='utf-8') as f:
         top = json.load(f)['patcher']
     patcher = find_patcher(top, subs)
+    if view == 'unlocked':      # what the user sees after unlocking: the hidden boxes and cords too
+        view = 'patching'
+        for x in [b['box'] for b in patcher.get('boxes', [])] + [l['patchline'] for l in patcher.get('lines', [])]:
+            x.pop('hidden', None)
     styles = find_styles([os.path.dirname(os.path.dirname(os.path.abspath(rest[0])))], style_dirs)
     s = Survey({theme: th}, styles, minimum)
     style_name = patcher.get('style') or top.get('style')
@@ -709,7 +713,7 @@ def render_main(args):
             if pl['patchline'].get('hidden') or si not in ids or di not in ids:
                 continue
             a, z = rect_of(ids[si], rview), rect_of(ids[di], rview)
-            put = lambda r, k, n: r[0] + 8 + ((r[2] - 16) * k / (n - 1) if n > 1 else 0) - x0
+            put = lambda r, k, n: r[0] + 9.5 + ((r[2] - 19) * k / (n - 1) if n > 1 else 0) - x0
             bends = [(v - (y0 if k % 2 else x0)) * scale for k, v in enumerate(pl['patchline'].get('midpoints') or [])]
             d.line([put(a, so, ids[si].get('numoutlets', 1)) * scale, (a[1] + a[3] - y0) * scale, *bends,
                     put(z, dn, ids[di].get('numinlets', 1)) * scale, (z[1] - y0) * scale], fill=col(cord), width=scale)

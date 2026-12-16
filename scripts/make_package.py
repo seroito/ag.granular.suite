@@ -471,6 +471,11 @@ def main():
     spec.loader.exec_module(contrast)
     contrast.main(['--fix', out])
 
+    # cords these scripts added: right-angled bends, the hidden ones too: scripts/route_cords.py, the same file as in JamomaCore-0.5.7 port-tools
+    spec = importlib.util.spec_from_file_location('route_cords', os.path.join(ROOT, 'scripts', 'route_cords.py'))
+    cords = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cords)
+    cords.run(ROOT, out, True)
     with open(os.path.join(out, 'package-info.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(PACKAGE_INFO, f, indent='\t', ensure_ascii=False)
         f.write('\n')

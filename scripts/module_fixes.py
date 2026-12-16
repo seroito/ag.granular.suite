@@ -142,7 +142,7 @@ def keep_gain(p, name, fix):
             new = [{**by[trigger], 'id': order, 'numoutlets': 2, 'outlettype': ['bang', 'bang'], 'text': 't b b',
                     'patching_rect': [x, y - 70, 32.0, 19.0]},
                    {**{k: v for k, v in by[write].items() if not k.startswith('presentation')}, 'id': keep, 'linecount': 4,
-                    'text': [KEEP_GAIN], 'patching_rect': [x + 333, y - 93, 275.0, 52.0]}]      # free room there
+                    'text': [KEEP_GAIN], 'patching_rect': [x + 368, y - 78, 275.0, 52.0]}]      # free room there
             for b in new:
                 q['boxes'].append({'box': b})
                 by[b['id']] = b

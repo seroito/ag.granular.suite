@@ -71,6 +71,9 @@ def add_chain(patcher, boxes, launch):
     """Boxes name -> file:/// address, below everything else, into LAUNCH; returns the first box's id."""
     num = max([int(m.group(1)) for m in (re.fullmatch(r'obj-(\d+)', i) for i in boxes) if m] + [0])
     y = max(b['patching_rect'][1] + b['patching_rect'][3] for b in boxes.values()) + 20.0
+    if launch.get('hidden') and launch['patching_rect'][1] + launch['patching_rect'][3] == y - 20.0:       # the last of the hidden boxes: stays the last
+        y = launch['patching_rect'][1]
+        launch['patching_rect'][1] += 30.0 * len(CHAIN)
     ids = []
     for k, (text, outs, types) in enumerate(CHAIN):
         box = {'id': f'obj-{num + k + 1}', 'maxclass': 'newobj', 'text': text, 'hidden': 1,
