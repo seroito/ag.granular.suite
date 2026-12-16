@@ -16,6 +16,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECKS = [
     ['check_injection.py'],                                     # hidden instructions, planted commands, unpinned actions
     ['check_method_types.py', 'externals/randdist'],            # handlers take what Max passes
+    ['find_messages.py', '--self-test'],                         # the tool: what patchers send to an object
     ['check_argc.py', 'externals/randdist'],                    # no argument is read that was not sent
     ['check_workflow.py', '.github/workflows/build-randdist.yml', '.github/workflows/checks.yml'],
     ['check_cli.py', 'scripts'],                                # unknown options are refused
