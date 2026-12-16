@@ -85,7 +85,7 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   (also on CI for every push, `.github/workflows/checks.yml`), with the built package as argument before it goes to the user
   (`scripts/run_checks.py build/package/ag.granular.suite`). A new check goes into its list. At the start of a session also
   `scripts/check_injection.py --claude`. Shared with JamomaCore's `port-tools/`, keep the copies the same: check_injection,
-  check_argc, check_cli, check_links, check_workflow, check_light_style, package_layout, patcher_design.
+  check_argc, check_cli, check_links, check_workflow, patcher_text, check_light_style, package_layout, patcher_design.
 - **Message types** (2026-12-16): after a change to `randdist.c` run `python3 scripts/check_method_types.py
   externals/randdist` (handlers against their registration; the same file is in all the user's Max projects, keep the
   copies the same). Fixed 2026-12-16: four handlers took `short argc`, `loadbang` was registered without A_CANT.
@@ -105,7 +105,11 @@ Run the suite's patchers in **Max 9 on Windows**, then macOS. They were written 
   Every build for the user needs both options. A plain copy of this repository in Packages does not work: Max does not search a
   package's own top-level folders, so the demo's bpatchers fail ("error loading patcher jmod.ag.granular.*",
   user test 2). Only one copy of the suite in Packages.
-- `scripts/patcher_text.py show FILE | diff FILE FILE`: a patcher as text, or what differs between two (2026-12-14).
+- `scripts/patcher_text.py show FILE | diff FILE FILE | trace [--up] FILE TEXT`: a patcher as text, what differs between two, or what a box
+  sends on in Max's order (2026-12-16). The same file in all Max projects. After every fix script: `diff` old package, new package.
+- What `module_fixes.py` changes in a module is also said in its help file, reference page and HTML page: `ADDED` and `NOTES` in
+  `scripts/module_docs.py` (its `--check` fails without them). `play_stereo()` in module_fixes.py runs the cords of stereo-out with numbers.
+- While the user tests `build/package`, build into another folder: `make_package.py ... build/package-next/ag.granular.suite`.
 - FTM expressions (`ftm.mess`, `_(...)`): look the syntax up in the installed FTM package (read only: `help/ftm.mess.maxhelp`,
   `examples/ftm/FTMTutorial-Dobrian/f02-FTMmessagebox.html`; spaces around every operator) before writing one.
 - Tools for patchers: `scripts/legacy-inventory/patch_tools.py` in the TapTools-Max repo (`objects`,

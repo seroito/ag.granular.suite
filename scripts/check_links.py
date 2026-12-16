@@ -10,7 +10,8 @@ help menu with two dead entries was in 306 help files. The lists are in known/li
     dead HOST[/PATH]   not to come back (a page that is gone, a domain that belongs to someone else)
     hand ADDRESS       refuses programs, works in a browser: --online only names it
 Local links: href/src in HTML pages (not the fallback in onError), and the page a jweb or "readfile" message opens by name.
-The same file in JamomaCore port-tools/ and ag.granular.suite-fork scripts/, with the same list. Exit code 1 = problems.
+The same file and list in JamomaCore port-tools/, ag.granular.suite-fork scripts/, LitterPower tools/, TapTools-Max scripts/ and
+JamomaMax3 tools/package/: change all copies. Exit code 1 = problems.
 """
 import concurrent.futures
 import html
