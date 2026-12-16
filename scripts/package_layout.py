@@ -199,4 +199,5 @@ def main(argv):
 
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(errors='replace')   # Windows console: names with ≈
     sys.exit(main(sys.argv[1:]))
